@@ -1,6 +1,7 @@
 import React from 'react';
 import { motion } from 'motion/react';
-import { Play, Tv, Wifi, Calendar } from 'lucide-react';
+import { Video, Camera, Film, Cast, MonitorPlay, Presentation, Mic, Users, ArrowRight } from 'lucide-react';
+import { Link } from 'react-router-dom';
 
 const MotionDiv = motion.div;
 
@@ -8,91 +9,166 @@ export default function Streaming() {
   return (
     <div className="pt-24 pb-20">
       <div className="container">
+        {/* Header Section */}
         <div className="text-center mb-16 px-4">
-          <p className="text-accent font-bold uppercase tracking-widest text-sm mb-4">Divertissement</p>
-          <h1 className="text-4xl md:text-6xl font-bold text-navy mb-6">Assistance Streaming & IP</h1>
-          <p className="text-lg text-muted max-w-2xl mx-auto leading-relaxed">
-            Profitez de vos contenus préférés en haute définition sans coupure. Nous optimisons votre installation pour une expérience fluide.
+          <p className="text-accent font-bold uppercase tracking-widest text-sm mb-4">Entreprise & Événementiel</p>
+          <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold text-navy mb-6">
+            Captation & Live Streaming
+          </h1>
+          <p className="text-lg text-muted max-w-3xl mx-auto leading-relaxed">
+            Nous proposons des solutions professionnelles sur-mesure pour la couverture de vos événements. De la captation d'image à la diffusion en direct, en passant par le montage vidéo et la visioconférence.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center mb-32">
-          {/* Virtual Player */}
-          <MotionDiv
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            className="relative group rounded-3xl overflow-hidden shadow-2xl border-4 border-white/80"
-          >
-            <div className="aspect-video bg-navy flex items-center justify-center">
-              <img 
-                src="https://images.unsplash.com/photo-1593305841991-05c297ba4575?auto=format&fit=crop&w=1200&q=80" 
-                className="absolute inset-0 w-full h-full object-cover opacity-60 group-hover:scale-105 transition-transform duration-700" 
-                alt="Streaming content"
-              />
-              <div className="relative z-10 w-24 h-24 rounded-full bg-accent/80 hover:bg-teal backdrop-blur-md flex items-center justify-center text-white cursor-pointer transition-all hover:scale-110 shadow-xl">
-                <Play size={40} className="ml-2" />
-              </div>
+        {/* Hero Image / Video Placeholder */}
+        <MotionDiv
+          initial={{ opacity: 0, y: 30 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="relative rounded-3xl overflow-hidden shadow-2xl border-4 border-white mb-24 max-w-5xl mx-auto"
+        >
+          <div className="aspect-[21/9] bg-navy flex items-center justify-center relative">
+            <img 
+              src="https://images.unsplash.com/photo-1522869635100-9f4c5e86af0c?auto=format&fit=crop&w=1600&q=80" 
+              className="absolute inset-0 w-full h-full object-cover opacity-70" 
+              alt="Régie vidéo et équipement de streaming"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-navy/90 via-navy/30 to-transparent"></div>
+            
+            <div className="absolute bottom-0 left-0 right-0 p-8 md:p-12">
+              <span className="px-4 py-1.5 bg-accent text-white rounded-full text-xs font-bold uppercase tracking-wider mb-4 inline-block shadow-lg">
+                Régie & Diffusion
+              </span>
+              <h2 className="text-2xl md:text-4xl font-bold text-white mb-2">Qualité Broadcast pour vos événements</h2>
+              <p className="text-white/80 md:text-lg max-w-2xl font-medium">Faites rayonner votre entreprise à l'international grâce à une diffusion en direct stable et professionnelle sur les plateformes de votre choix.</p>
             </div>
-            <div className="absolute bottom-0 left-0 right-0 p-6 bg-gradient-to-t from-navy to-transparent">
-              <p className="text-white font-bold">Démonstration : Streaming HD optimisé</p>
-              <p className="text-white/60 text-xs mt-1">Connexion stable via technologie réseau Infotech Pro Sn.</p>
-            </div>
-          </MotionDiv>
+          </div>
+        </MotionDiv>
 
-          {/* Features */}
-          <div className="space-y-8">
-            <div className="glass-card hover:glass-card-hover">
-              <div className="flex gap-4">
-                <div className="w-12 h-12 rounded-xl bg-accent/10 flex items-center justify-center text-accent shrink-0">
-                  <Wifi size={24} />
+        {/* Services Grid */}
+        <div className="mb-24">
+          <div className="text-center mb-12">
+            <h2 className="text-3xl md:text-4xl font-bold text-navy">Nos Services de Production</h2>
+          </div>
+          
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {[
+              {
+                icon: <Camera size={28} />,
+                title: "Captation Vidéo Multicaméra",
+                desc: "Couverture de galas, séminaires et conférences avec plusieurs angles de vue pour une production dynamique.",
+                color: "text-accent",
+                bg: "bg-accent/10"
+              },
+              {
+                icon: <Cast size={28} />,
+                title: "Live Streaming Platform",
+                desc: "Diffusion en direct vers YouTube, Facebook, LinkedIn ou vos plateformes privées avec habillage graphique.",
+                color: "text-teal",
+                bg: "bg-teal/10"
+              },
+              {
+                icon: <Presentation size={28} />,
+                title: "Visioconférence & Hybride",
+                desc: "Mise en relation fluide pour vos réunions d'entreprise complexes, avec intégration d'intervenants distants.",
+                color: "text-blue-500",
+                bg: "bg-blue-500/10"
+              },
+              {
+                icon: <Film size={28} />,
+                title: "Montage & Post-Production",
+                desc: "Création de teasers, aftermovies, et montage institutionnel pour mettre en valeur votre image de marque.",
+                color: "text-purple-500",
+                bg: "bg-purple-500/10"
+              },
+              {
+                icon: <Mic size={28} />,
+                title: "Sonorisation Pro",
+                desc: "Prise de son impeccable avec micros sans fil, de table ou cravate pour garantir un message clair.",
+                color: "text-orange-500",
+                bg: "bg-orange-500/10"
+              },
+              {
+                icon: <MonitorPlay size={28} />,
+                title: "Studios & Équipements",
+                desc: "Location et installation d'écrans géants, éclairage et matériel de pointe pour vos salles de réunion.",
+                color: "text-rose-500",
+                bg: "bg-rose-500/10"
+              }
+            ].map((service, i) => (
+              <MotionDiv 
+                key={i}
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ delay: i * 0.1 }}
+                className="glass-card hover:glass-card-hover border p-8 flex flex-col items-start gap-4 transition-all"
+              >
+                <div className={`w-14 h-14 rounded-2xl ${service.bg} ${service.color} flex items-center justify-center`}>
+                  {service.icon}
                 </div>
-                <div>
-                  <h3 className="font-bold text-navy text-lg mb-2">Optimisation de bande passante</h3>
-                  <p className="text-muted leading-relaxed">Paramétrage de vos routeurs pour prioriser les flux vidéo et éviter les latences (Buffering).</p>
-                </div>
-              </div>
+                <h3 className="text-xl font-bold text-navy">{service.title}</h3>
+                <p className="text-slate-500 leading-relaxed font-medium">
+                  {service.desc}
+                </p>
+              </MotionDiv>
+            ))}
+          </div>
+        </div>
+
+        {/* Use Cases Section */}
+        <div className="glass-card mb-24 overflow-hidden border">
+          <div className="grid grid-cols-1 lg:grid-cols-2">
+            <div className="p-8 md:p-12 flex flex-col justify-center">
+              <h3 className="text-accent font-bold uppercase tracking-widest text-sm mb-4">Secteurs & Adaptabilité</h3>
+              <h2 className="text-3xl font-bold text-navy mb-6">À qui s'adressent nos solutions de diffusion ?</h2>
+              <ul className="space-y-6">
+                {[
+                  { title: "Grandes Entreprises & Institutions", text: "Assemblées générales, communications internes, lancements de produits." },
+                  { title: "Événementiel & Spectacles", text: "Festivals, concerts, rencontres culturelles et sportives." },
+                  { title: "Éducation & Formation", text: "Cours magistraux en direct, webinaires, E-learning professionnel." }
+                ].map((item, i) => (
+                  <li key={i} className="flex gap-4">
+                    <div className="w-8 h-8 rounded-full bg-navy/5 flex items-center justify-center shrink-0 mt-1">
+                      <Users size={16} className="text-navy" />
+                    </div>
+                    <div>
+                      <h4 className="font-bold text-navy">{item.title}</h4>
+                      <p className="text-slate-500 text-sm font-medium mt-1">{item.text}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
             </div>
-            <div className="glass-card hover:glass-card-hover">
-              <div className="flex gap-4">
-                <div className="w-12 h-12 rounded-xl bg-teal/10 flex items-center justify-center text-teal shrink-0">
-                  <Tv size={24} />
-                </div>
-                <div>
-                  <h3 className="font-bold text-navy text-lg mb-2">Installation Multi-plateformes</h3>
-                  <p className="text-muted leading-relaxed">Configuration de vos TV connectées, boitiers IPTV et ordinateurs pour un accès centralisé.</p>
-                </div>
-              </div>
+            <div className="bg-slate-100 min-h-[300px] lg:min-h-full relative">
+              <img 
+                src="https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&w=800&q=80" 
+                alt="Conférence entreprise" 
+                className="absolute inset-0 w-full h-full object-cover"
+              />
             </div>
           </div>
         </div>
 
-        {/* Schedule Mockup */}
+        {/* CTA */}
         <MotionDiv 
-          initial={{ opacity: 0, y: 30 }}
-          whileInView={{ opacity: 1, y: 0 }}
+          initial={{ opacity: 0, scale: 0.95 }}
+          whileInView={{ opacity: 1, scale: 1 }}
           viewport={{ once: true }}
-          className="glass-card hover:glass-card-hover"
+          className="bg-navy rounded-3xl p-8 md:p-16 text-center relative overflow-hidden"
         >
-          <div className="flex items-center gap-4 mb-10 border-b border-navy/5 pb-6">
-            <Calendar className="text-accent" size={32} />
-            <h2 className="text-2xl font-bold text-navy">Prochains Lives & Événements</h2>
-          </div>
-          <div className="space-y-6">
-            {[
-              { time: "Aujourd'hui 20h00", title: "Match de Gala - Ligue Locale", type: "Sport Live" },
-              { time: "Samedi 18h30", title: "Conférence Tech : L'avenir du Satellite au Sénégal", type: "Webinaire" },
-              { time: "Dimanche 21h00", title: "Soirée Cinéma - Nouveau Blockbuster", type: "Streaming Premium" }
-            ].map((event, i) => (
-              <div key={i} className="flex flex-col md:flex-row justify-between items-start md:items-center p-4 hover:bg-accent/5 rounded-xl transition-colors gap-4">
-                <div>
-                  <p className="text-accent font-bold text-sm tracking-wide">{event.time}</p>
-                  <h4 className="text-navy font-bold text-lg">{event.title}</h4>
-                </div>
-                <span className="px-4 py-1.5 bg-navy/5 text-navy/70 rounded-full text-xs font-bold uppercase tracking-wider">
-                  {event.type}
-                </span>
-              </div>
-            ))}
+          <div className="absolute top-0 right-0 w-64 h-64 bg-accent rounded-full filter blur-[100px] opacity-30 mix-blend-screen"></div>
+          <div className="absolute bottom-0 left-0 w-64 h-64 bg-teal rounded-full filter blur-[100px] opacity-20 mix-blend-screen"></div>
+          
+          <div className="relative z-10 max-w-2xl mx-auto">
+            <h2 className="text-3xl md:text-4xl font-bold text-white mb-6">Prêt à digitaliser votre prochain événement ?</h2>
+            <p className="text-white/80 mb-10 text-lg">
+              Contactez notre équipe de techniciens audiovisuels pour obtenir un devis personnalisé selon la taille et les besoins de votre projet.
+            </p>
+            <Link to="/contact">
+              <button className="bg-accent hover:bg-white hover:text-navy text-white px-8 py-4 rounded-xl font-bold flex items-center gap-3 mx-auto transition-all shadow-lg hover:shadow-xl active:scale-95">
+                Demander un Devis <ArrowRight size={20} />
+              </button>
+            </Link>
           </div>
         </MotionDiv>
       </div>

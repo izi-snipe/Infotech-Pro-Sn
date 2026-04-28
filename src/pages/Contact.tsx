@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Mail, Phone, MapPin, Send, CheckCircle, FileText, MessageSquare, Paperclip } from 'lucide-react';
+import { Mail, Phone, MapPin, Send, CheckCircle, FileText, MessageSquare, Paperclip, ChevronDown } from 'lucide-react';
 
 const MotionDiv = motion.div;
 
@@ -255,34 +255,40 @@ export default function Contact() {
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div className="space-y-2">
+                    <div className="space-y-2 relative">
                       <label className="text-sm font-bold text-navy ml-1">Service Démandé</label>
-                      <select 
-                        name="service_type"
-                        required
-                        className="w-full px-5 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-accent focus:border-transparent outline-none transition-all appearance-none"
-                      >
-                        <option value="">Sélectionnez un service...</option>
-                        <option value="Logiciel">Logiciel de Gestion (ERP, POS)</option>
-                        <option value="Starlink">Installation Starlink</option>
-                        <option value="CCTV">Vidéosurveillance & Sécurité</option>
-                        <option value="Web">Développement Web / E-commerce</option>
-                        <option value="Reseau">Installation Réseau (Wi-Fi, Câblage)</option>
-                        <option value="Autre">Autre projet technologique</option>
-                      </select>
+                      <div className="relative">
+                        <select 
+                          name="service_type"
+                          required
+                          className="w-full pl-5 pr-12 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-accent focus:border-transparent outline-none transition-all appearance-none cursor-pointer"
+                        >
+                          <option value="">Sélectionnez un service...</option>
+                          <option value="Logiciel">Logiciel de Gestion (ERP, POS)</option>
+                          <option value="Starlink">Installation Starlink</option>
+                          <option value="CCTV">Vidéosurveillance & Sécurité</option>
+                          <option value="Web">Développement Web / E-commerce</option>
+                          <option value="Reseau">Installation Réseau (Wi-Fi, Câblage)</option>
+                          <option value="Autre">Autre projet technologique</option>
+                        </select>
+                        <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" size={20} />
+                      </div>
                     </div>
-                    <div className="space-y-2">
+                    <div className="space-y-2 relative">
                       <label className="text-sm font-bold text-navy ml-1">Budget Estimatif (FCFA)</label>
-                      <select 
-                        name="budget_range"
-                        className="w-full px-5 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-accent focus:border-transparent outline-none transition-all appearance-none"
-                      >
-                        <option value="Non défini">À définir après analyse</option>
-                        <option value="< 500k">Moins de 500.000 FCFA</option>
-                        <option value="500k - 2M">500.000 - 2.000.000 FCFA</option>
-                        <option value="2M - 5M">2.000.000 - 5.000.000 FCFA</option>
-                        <option value="> 5M">Plus de 5.000.000 FCFA</option>
-                      </select>
+                      <div className="relative">
+                        <select 
+                          name="budget_range"
+                          className="w-full pl-5 pr-12 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-accent focus:border-transparent outline-none transition-all appearance-none cursor-pointer"
+                        >
+                          <option value="Non défini">À définir après analyse</option>
+                          <option value="< 500k">Moins de 500.000 FCFA</option>
+                          <option value="500k - 2M">500.000 - 2.000.000 FCFA</option>
+                          <option value="2M - 5M">2.000.000 - 5.000.000 FCFA</option>
+                          <option value="> 5M">Plus de 5.000.000 FCFA</option>
+                        </select>
+                        <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" size={20} />
+                      </div>
                     </div>
                   </div>
 
