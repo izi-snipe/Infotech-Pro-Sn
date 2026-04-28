@@ -1,0 +1,216 @@
+import React from 'react';
+import { motion } from 'motion/react';
+import { Target, Lightbulb, Users, Award, Shield, Settings, CheckCircle, ArrowRight, Zap, Globe, Heart } from 'lucide-react';
+import { Link } from 'react-router-dom';
+
+const MotionDiv = motion.div;
+
+export default function About() {
+  const stats = [
+    { label: "Interventions", value: "500+", icon: <Zap className="text-orange-500" /> },
+    { label: "Clients satisfaits", value: "300+", icon: <Heart className="text-pink-500" /> },
+    { label: "Années d'expertise", value: "10+", icon: <Award className="text-accent" /> },
+    { label: "Zone couverte", value: "Petite Côte", icon: <Globe className="text-teal" /> },
+  ];
+
+  return (
+    <div className="pt-24 pb-20 relative overflow-hidden">
+      {/* Background Decor */}
+      <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-accent/5 rounded-full blur-[120px] -z-10" />
+      <div className="absolute bottom-0 left-0 w-[500px] h-[500px] bg-teal/5 rounded-full blur-[120px] -z-10" />
+
+      <div className="container">
+        {/* Header */}
+        <div className="flex flex-col lg:flex-row gap-12 items-end mb-24">
+          <MotionDiv 
+            initial={{ opacity: 0, y: 30 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.8 }}
+            className="flex-1 px-4 lg:px-0"
+          >
+            <p className="text-accent font-bold uppercase tracking-widest text-sm mb-4">À propos d'Infotech Pro Sn</p>
+            <h1 className="text-4xl md:text-7xl font-bold text-navy mb-8 leading-tight">
+              Expertise technique, <br />
+              <span className="text-accent">engagement local.</span>
+            </h1>
+            <p className="text-xl text-muted leading-relaxed max-w-2xl">
+              Infotech Pro Sn est née de la volonté d'offrir un support technique de haut niveau à Saly et Mbour, alliant réactivité internationale et proximité sénégalaise.
+            </p>
+          </MotionDiv>
+          
+          <MotionDiv
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ delay: 0.2 }}
+            className="flex-shrink-0 grid grid-cols-2 gap-4 w-full lg:w-auto"
+          >
+            {stats.map((stat, i) => (
+              <div key={i} className="glass-card !p-6 flex flex-col items-center justify-center text-center">
+                <div className="mb-2">{stat.icon}</div>
+                <div className="text-2xl font-black text-navy">{stat.value}</div>
+                <div className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{stat.label}</div>
+              </div>
+            ))}
+          </MotionDiv>
+        </div>
+
+        {/* Bento Grid - Section 1 */}
+        <div className="grid grid-cols-1 md:grid-cols-12 auto-rows-[280px] gap-6 mb-32">
+          {/* Main Story Card */}
+          <MotionDiv 
+            initial={{ opacity: 0, y: 30 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.6 }}
+            className="md:col-span-8 md:row-span-2 glass-card hover:glass-card-hover flex flex-col justify-center bg-navy/5 relative overflow-hidden group"
+          >
+            <div className="relative z-10">
+              <h3 className="text-3xl font-bold text-navy mb-6">Notre Histoire</h3>
+              <div className="space-y-4 text-lg text-muted leading-relaxed">
+                <p>
+                  Basée au cœur de la Petite Côte, notre agence s'est rapidement imposée comme le partenaire de confiance des particuliers et des professionnels exigeants.
+                </p>
+                <p>
+                  De l'installation de solutions de connectivité par satellite à la sécurisation des espaces par la vidéosurveillance intelligente, nous repoussons les limites du possible pour connecter le Sénégal au reste du monde.
+                </p>
+              </div>
+            </div>
+            <div className="absolute top-0 right-0 w-32 h-32 bg-accent/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2 group-hover:scale-150 transition-transform duration-700" />
+          </MotionDiv>
+
+          {/* Mission Card */}
+          <MotionDiv 
+            initial={{ opacity: 0, y: 30 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.6, delay: 0.1 }}
+            className="md:col-span-4 md:row-span-1 glass-card hover:glass-card-hover flex flex-col justify-between"
+          >
+            <div className="w-12 h-12 bg-accent/10 text-accent rounded-xl flex items-center justify-center">
+              <Target size={28} />
+            </div>
+            <div>
+              <h3 className="text-xl font-bold text-navy mb-2">Notre Mission</h3>
+              <p className="text-sm text-muted leading-relaxed font-medium">Simplifier la technologie pour nos clients au quotidien.</p>
+            </div>
+          </MotionDiv>
+
+          {/* Vision Card */}
+          <MotionDiv 
+            initial={{ opacity: 0, y: 30 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.6, delay: 0.2 }}
+            className="md:col-span-4 md:row-span-1 glass-card hover:glass-card-hover flex flex-col justify-between"
+          >
+            <div className="w-12 h-12 bg-teal/10 text-teal rounded-xl flex items-center justify-center">
+              <Lightbulb size={28} />
+            </div>
+            <div>
+              <h3 className="text-xl font-bold text-navy mb-2">Notre Vision</h3>
+              <p className="text-sm text-muted leading-relaxed font-medium">Devenir le pilier technologique de la Petite Côte.</p>
+            </div>
+          </MotionDiv>
+        </div>
+
+        {/* Values Section */}
+        <div className="mb-32">
+          <div className="flex items-center gap-4 mb-16">
+            <div className="h-px bg-slate-200 flex-grow" />
+            <h2 className="text-3xl font-bold text-navy shrink-0">Nos Engagements</h2>
+            <div className="h-px bg-slate-200 flex-grow" />
+          </div>
+          
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
+            {[
+              { icon: <Users size={24} />, title: "Proximité", desc: "Un support local, rapide et à l'écoute." },
+              { icon: <Shield size={24} />, title: "Fiabilité", desc: "Des solutions robustes sur le long terme." },
+              { icon: <Award size={24} />, title: "Excellence", desc: "La qualité au cœur de chaque intervention." },
+              { icon: <Settings size={24} />, title: "Innovation", desc: "Toujours à la pointe des technologies." }
+            ].map((value, i) => (
+              <MotionDiv
+                key={i}
+                initial={{ opacity: 0, y: 30 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ duration: 0.6, delay: i * 0.1 }}
+                className="glass-card hover:glass-card-hover text-center !p-10"
+              >
+                <div className="w-14 h-14 bg-slate-100 text-navy rounded-2xl flex items-center justify-center mx-auto mb-6">
+                  {value.icon}
+                </div>
+                <h4 className="text-lg font-bold text-navy mb-3">{value.title}</h4>
+                <p className="text-sm text-muted font-medium leading-relaxed">{value.desc}</p>
+              </MotionDiv>
+            ))}
+          </div>
+        </div>
+
+        {/* Technological Partners Section */}
+        <div className="mb-32">
+          <div className="text-center mb-16">
+            <p className="text-accent font-bold uppercase tracking-widest text-sm mb-4">Notre Écosystème</p>
+            <h2 className="text-3xl md:text-5xl font-bold text-navy mb-6">Partenaires Technologiques</h2>
+            <p className="text-muted max-w-2xl mx-auto text-lg leading-relaxed">
+              Nous collaborons avec les leaders de l'industrie pour vous apporter des solutions fiables, performantes et à la pointe de l'innovation.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {[
+              { name: "Starlink", role: "Connectivité Satellite", desc: "Installation d'équipements pour internet haut débit dans les zones reculées." },
+              { name: "Hikvision", role: "Vidéosurveillance", desc: "Fourniture de caméras et de systèmes de sécurité de haute technologie." },
+              { name: "Ubiquiti", role: "Réseaux & Wi-Fi", desc: "Matériel réseau professionnel pour une couverture Wi-Fi optimale." },
+              { name: "Odoo", role: "Logiciels de Gestion", desc: "Déploiement d'ERP complets pour la gestion de votre activité commerciale." }
+            ].map((partner, i) => (
+              <MotionDiv
+                key={i}
+                initial={{ opacity: 0, scale: 0.95 }}
+                whileInView={{ opacity: 1, scale: 1 }}
+                viewport={{ once: true }}
+                transition={{ duration: 0.5, delay: i * 0.1 }}
+                className="glass-card flex flex-col justify-between items-center text-center p-8 border hover:border-accent/30 transition-colors"
+              >
+                <div className="h-16 flex items-center justify-center mb-6 w-full bg-slate-50/50 rounded-xl border border-slate-100">
+                  {/* Placeholder for actual logos, using stylized text for now */}
+                  <span className="text-2xl font-black text-navy/40 uppercase tracking-widest">{partner.name}</span>
+                </div>
+                <div>
+                  <h4 className="font-bold text-navy mb-2">{partner.name}</h4>
+                  <p className="text-xs text-accent font-bold uppercase tracking-wider mb-4">{partner.role}</p>
+                  <p className="text-sm text-slate-500 font-medium leading-relaxed">{partner.desc}</p>
+                </div>
+              </MotionDiv>
+            ))}
+          </div>
+        </div>
+
+        {/* Team / Why us CTA */}
+        <MotionDiv 
+          initial={{ opacity: 0, y: 50 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+          className="bg-navy rounded-[2rem] p-12 md:p-20 text-white relative overflow-hidden"
+        >
+          <div className="relative z-10 max-w-3xl">
+            <h2 className="text-3xl md:text-5xl font-bold mb-8 italic leading-tight">
+              Prêt à transformer votre espace avec nos solutions innovantes ?
+            </h2>
+            <div className="flex flex-wrap gap-6 items-center">
+              <Link to="/contact" className="bg-accent text-white px-8 py-4 rounded-xl font-bold hover:bg-accent-deep transition-all flex items-center gap-2">
+                Démarrer un projet <ArrowRight size={20} />
+              </Link>
+              <Link to="/services" className="text-white/70 hover:text-white font-bold transition-colors">
+                Voir toutes nos prestations &rarr;
+              </Link>
+            </div>
+          </div>
+          
+          {/* Abstract decor */}
+          <div className="absolute top-0 right-0 w-[400px] h-[400px] bg-accent/20 rounded-full blur-[100px] translate-x-1/4 -translate-y-1/4" />
+          <div className="absolute bottom-0 left-0 w-[300px] h-[300px] bg-teal/10 rounded-full blur-[80px] -translate-x-1/4 translate-y-1/4" />
+        </MotionDiv>
+      </div>
+    </div>
+  );
+}

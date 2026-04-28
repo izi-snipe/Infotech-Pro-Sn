@@ -1,0 +1,70 @@
+@import "tailwindcss";
+
+@theme {
+  --color-navy: #12375d;
+  --color-accent: #1274d8;
+  --color-teal: #0d8a86;
+  --color-muted: #64748b;
+  --color-accent-deep: #0e5bab;
+  
+  --font-sans: "Inter", system-ui, sans-serif;
+  --radius-bento: 1.5rem;
+  --radius-bento-xl: 2rem;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-[#f8fafc] text-slate-900;
+  }
+}
+
+/* Glassmorphism Card Utility */
+@utility glass-card {
+  @apply rounded-bento border border-white/40 p-8 shadow-sm transition-all duration-300;
+  background: rgba(255, 255, 255, 0.7);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+@utility glass-card-hover {
+  @apply shadow-xl shadow-navy/5 border-white/60 -translate-y-1 bg-white/90;
+}
+
+@utility bento-card {
+  @apply glass-card;
+}
+
+@utility bento-card-hover {
+  @apply glass-card-hover;
+}
+
+@utility btn-gradient {
+  @apply inline-block px-6 py-2.5 rounded-full font-bold text-white transition-all duration-300;
+  background: #0d8a86;
+  box-shadow: 0 10px 15px -3px rgba(13, 138, 134, 0.2);
+
+  &:hover {
+    @apply opacity-90 scale-105;
+    background: #0b7470;
+  }
+}
+
+@layer components {
+  .container {
+    @apply max-w-7xl mx-auto px-6;
+  }
+}
+
+/* Animations from user discussion */
+@keyframes pulse-whatsapp {
+    0% { box-shadow: 0 0 0 0 rgba(37, 211, 102, 0.7); }
+    70% { box-shadow: 0 0 0 15px rgba(37, 211, 102, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(37, 211, 102, 0); }
+}
+
+.animate-pulse-whatsapp {
+    animation: pulse-whatsapp 2s infinite;
+}
