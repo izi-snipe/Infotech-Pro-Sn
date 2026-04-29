@@ -1,0 +1,80 @@
+{
+  "entities": {
+    "Page": {
+      "title": "Page",
+      "description": "Represents dynamic page content for the website.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Title of the page" },
+        "content": { "type": "string", "description": "Markdown or HTML content of the page" },
+        "slug": { "type": "string", "description": "URL slug for the page" },
+        "updatedAt": { "type": "number", "description": "Server timestamp of last update" }
+      },
+      "required": ["title", "content", "slug", "updatedAt"]
+    },
+    "QuoteRequest": {
+      "title": "Quote Request",
+      "description": "Represents a request for a quote from the contact page.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "email": { "type": "string" },
+        "serviceType": { "type": "string" },
+        "budgetRange": { "type": "string" },
+        "details": { "type": "string" },
+        "createdAt": { "type": "number" },
+        "status": { "type": "string", "enum": ["new", "reviewed", "contacted", "closed"] }
+      },
+      "required": ["name", "email", "serviceType", "budgetRange", "details", "createdAt", "status"]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "Represents a contact message.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "email": { "type": "string" },
+        "subject": { "type": "string" },
+        "message": { "type": "string" },
+        "createdAt": { "type": "number" },
+        "status": { "type": "string", "enum": ["new", "reviewed", "contacted", "closed"] }
+      },
+      "required": ["name", "email", "subject", "message", "createdAt", "status"]
+    },
+    "Mail": {
+      "title": "Mail",
+      "description": "Used by the Firebase Trigger Email extension.",
+      "type": "object",
+      "properties": {
+        "to": { "type": "string" },
+        "message": {
+          "type": "object",
+          "properties": {
+            "subject": { "type": "string" },
+            "html": { "type": "string" }
+          },
+          "required": ["subject", "html"]
+        }
+      },
+      "required": ["to", "message"]
+    }
+  },
+  "firestore": {
+    "pages/{pageId}": {
+      "schema": { "$ref": "#/entities/Page" },
+      "description": "Content for website pages"
+    },
+    "quotes/{quoteId}": {
+      "schema": { "$ref": "#/entities/QuoteRequest" },
+      "description": "Quote requests from clients"
+    },
+    "messages/{messageId}": {
+      "schema": { "$ref": "#/entities/Message" },
+      "description": "Standard contact messages"
+    },
+    "mail/{mailId}": {
+      "schema": { "$ref": "#/entities/Mail" },
+      "description": "Emails to be sent by Trigger Email extension"
+    }
+  }
+}

@@ -2,21 +2,37 @@ import React from 'react';
 import { motion } from 'motion/react';
 import { Video, Camera, Film, Cast, MonitorPlay, Presentation, Mic, Users, ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { usePageContent } from '../hooks/usePageContent';
+import SEO from '../components/SEO';
 
 const MotionDiv = motion.div;
 
+const DEFAULT_CONTENT = {
+  badge: "Entreprise & Événementiel",
+  title: "Captation & Live Streaming",
+  subtitle: "Nous proposons des solutions professionnelles sur-mesure pour la couverture de vos événements. De la captation d'image à la diffusion en direct, en passant par le montage vidéo et la visioconférence.",
+  heroTitle: "Qualité Broadcast pour vos événements",
+  heroDesc: "Faites rayonner votre entreprise à l'international grâce à une diffusion en direct stable et professionnelle sur les plateformes de votre choix."
+};
+
 export default function Streaming() {
+  const content = usePageContent('streaming', DEFAULT_CONTENT);
+
   return (
-    <div className="pt-24 pb-20">
+    <main className="pt-24 pb-20">
+      <SEO 
+        title="Streaming & Événementiel | Infotech Pro Sn" 
+        description="Nos solutions professionnelles sur-mesure pour la couverture de vos événements. Captation, live streaming, montage vidéo et visioconférence."
+      />
       <div className="container">
         {/* Header Section */}
         <div className="text-center mb-16 px-4">
-          <p className="text-accent font-bold uppercase tracking-widest text-sm mb-4">Entreprise & Événementiel</p>
+          <p className="text-accent font-bold uppercase tracking-widest text-sm mb-4">{content.badge}</p>
           <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold text-navy mb-6">
-            Captation & Live Streaming
+            {content.title}
           </h1>
           <p className="text-lg text-muted max-w-3xl mx-auto leading-relaxed">
-            Nous proposons des solutions professionnelles sur-mesure pour la couverture de vos événements. De la captation d'image à la diffusion en direct, en passant par le montage vidéo et la visioconférence.
+            {content.subtitle}
           </p>
         </div>
 
@@ -38,8 +54,8 @@ export default function Streaming() {
               <span className="px-4 py-1.5 bg-accent text-white rounded-full text-xs font-bold uppercase tracking-wider mb-4 inline-block shadow-lg">
                 Régie & Diffusion
               </span>
-              <h2 className="text-2xl md:text-4xl font-bold text-white mb-2">Qualité Broadcast pour vos événements</h2>
-              <p className="text-white/80 md:text-lg max-w-2xl font-medium">Faites rayonner votre entreprise à l'international grâce à une diffusion en direct stable et professionnelle sur les plateformes de votre choix.</p>
+              <h2 className="text-2xl md:text-4xl font-bold text-white mb-2">{content.heroTitle}</h2>
+              <p className="text-white/80 md:text-lg max-w-2xl font-medium">{content.heroDesc}</p>
             </div>
           </div>
         </MotionDiv>
@@ -172,6 +188,6 @@ export default function Streaming() {
           </div>
         </MotionDiv>
       </div>
-    </div>
+    </main>
   );
 }

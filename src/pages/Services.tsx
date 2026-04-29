@@ -2,8 +2,24 @@ import React from 'react';
 import { motion } from 'motion/react';
 import { Shield, Settings, Database, Laptop, Network } from 'lucide-react';
 import FAQ from '../components/FAQ';
+import { usePageContent } from '../hooks/usePageContent';
+import SEO from '../components/SEO';
 
 const MotionDiv = motion.div;
+
+const DEFAULT_CONTENT = {
+  badge: "Prestations",
+  title: "Des prestations complètes",
+  subtitle: "Découvrez nos solutions technologiques de pointe et notre offre complète d'assistance pour vous accompagner au quotidien.",
+  box1Title: "Logiciels de Gestion",
+  box1Desc: "Solutions complètes pour les hôtels, restaurants, quincailleries et commerces.",
+  box2Title: "Installation Starlink",
+  box2Desc: "Connexion internet haut débit par satellite pour les zones reculées.",
+  box3Title: "Vidéosurveillance (CCTV)",
+  box3Desc: "Systèmes de sécurité intelligents avec accès distant sécurisé.",
+  box4Title: "Développement Web",
+  box4Desc: "Création d'applications sur mesure et sites vitrines optimisés SEO."
+};
 
 const detailedServices = [
   {
@@ -49,27 +65,33 @@ const detailedServices = [
 ];
 
 export default function Services() {
+  const content = usePageContent('services', DEFAULT_CONTENT);
+
   return (
-    <div className="pt-24 pb-20">
+    <main className="pt-24 pb-20">
+      <SEO 
+        title="Nos Services | Infotech Pro Sn" 
+        description="Découvrez nos solutions technologiques de pointe : vidéosurveillance, installations Starlink, logiciels de gestion et développement web."
+      />
       <div className="container">
         {/* Page Header */}
         <div className="text-center mb-20 px-4">
-          <p className="text-accent font-bold uppercase tracking-widest text-sm mb-4">Prestations</p>
+          <p className="text-accent font-bold uppercase tracking-widest text-sm mb-4">{content.badge}</p>
           <h1 className="text-4xl md:text-6xl font-bold text-navy mb-6">
-            Des prestations complètes
+            {content.title}
           </h1>
           <p className="text-lg text-muted max-w-3xl mx-auto leading-relaxed">
-            Découvrez nos solutions technologiques de pointe et notre offre complète d'assistance pour vous accompagner au quotidien.
+            {content.subtitle}
           </p>
         </div>
 
         {/* Highlighted Services */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-32">
           {[
-            { icon: "🏪", title: "Logiciels de Gestion", desc: "Solutions complètes pour les hôtels, restaurants, quincailleries et commerces." },
-            { icon: "📡", title: "Installation Starlink", desc: "Connexion internet haut débit par satellite pour les zones reculées." },
-            { icon: "📹", title: "Vidéosurveillance (CCTV)", desc: "Systèmes de sécurité intelligents avec accès distant sécurisé." },
-            { icon: "💻", title: "Développement Web", desc: "Création d'applications sur mesure et sites vitrines optimisés SEO." }
+            { icon: "🏪", title: content.box1Title, desc: content.box1Desc },
+            { icon: "📡", title: content.box2Title, desc: content.box2Desc },
+            { icon: "📹", title: content.box3Title, desc: content.box3Desc },
+            { icon: "💻", title: content.box4Title, desc: content.box4Desc }
           ].map((service, i) => (
             <MotionDiv
               key={i}
@@ -133,6 +155,6 @@ export default function Services() {
           <FAQ />
         </div>
       </div>
-    </div>
+    </main>
   );
 }

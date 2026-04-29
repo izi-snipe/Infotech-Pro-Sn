@@ -2,12 +2,36 @@ import React from 'react';
 import { motion } from 'motion/react';
 import { ArrowRight, Satellite, Shield, Code, Settings, Share2, Database, Laptop } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { usePageContent } from '../hooks/usePageContent';
+import SEO from '../components/SEO';
 
 const MotionDiv = motion.div;
 
+const DEFAULT_CONTENT = {
+  heroBadge: "Expertise Certifiée",
+  heroTitle: "L'informatique <br /> sans compromis.",
+  heroSubtitle: "Partenaire technique privilégié sur la Petite Côte pour vos installations Starlink, vidéosurveillance, logiciels de gestion et développements Web.",
+  starlinkTitle: "Installation Starlink",
+  starlinkDesc: "Haut débit par satellite partout, même en zone isolée. Vitesse stable et latence faible.",
+  logicielTitle: "Logiciels de Gestion Pro",
+  logicielDesc: "Installation et configuration de solutions de gestion sur mesure pour automatiser votre activité : suivi des ventes, gestion des stocks, et comptabilité.",
+  videoTitle: "Vidéosurveillance",
+  videoDesc: "Accès distant HD sur smartphone pour votre villa ou commerce.",
+  webTitle: "Développement Web",
+  webDesc: "Applications sur mesure et sites vitrines optimisés SEO.",
+  urgentText: "Disponible 24h/7 pour interventions à domicile",
+  urgentPhone: "+221 77 776 85 73"
+};
+
 export default function Home() {
+  const content = usePageContent('home', DEFAULT_CONTENT);
+
   return (
-    <div className="pb-20 pt-10">
+    <main className="pb-20 pt-10">
+      <SEO 
+        title="Accueil | Infotech Pro Sn" 
+        description="Partenaire technique privilégié sur la Petite Côte pour vos installations Starlink, vidéosurveillance, logiciels de gestion et développements Web."
+      />
       {/* Bento Grid Content */}
       <section className="container">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-6 min-h-[600px]">
@@ -21,13 +45,14 @@ export default function Home() {
           >
             <div className="relative z-10">
               <span className="bg-white/10 text-white/80 px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider mb-6 inline-block">
-                Expertise Certifiée
+                {content.heroBadge}
               </span>
-              <h2 className="text-4xl md:text-6xl font-bold mb-6 leading-[1.1] tracking-tight">
-                L'informatique <br className="hidden md:block" /> sans compromis.
-              </h2>
+              <h2 
+                className="text-4xl md:text-6xl font-bold mb-6 leading-[1.1] tracking-tight"
+                dangerouslySetInnerHTML={{ __html: content.heroTitle }}
+              />
               <p className="text-slate-300 max-w-md text-lg leading-relaxed mb-8">
-                Partenaire technique privilégié sur la Petite Côte pour vos installations Starlink, vidéosurveillance, logiciels de gestion et développements Web.
+                {content.heroSubtitle}
               </p>
               <Link to="/services" className="inline-flex items-center gap-2 bg-accent text-white px-6 py-3 rounded-xl font-bold hover:bg-accent-deep transition-all">
                 Nos prestations <ArrowRight size={20} />
@@ -49,8 +74,8 @@ export default function Home() {
               <span className="bg-orange-100 text-orange-700 text-[10px] font-bold px-2 py-1 rounded">EN VOGUE</span>
             </div>
             <div className="mt-8">
-              <h3 className="text-2xl font-bold text-slate-900 mb-3">Installation Starlink</h3>
-              <p className="text-slate-500 leading-relaxed">Haut débit par satellite partout, même en zone isolée. Vitesse stable et latence faible.</p>
+              <h3 className="text-2xl font-bold text-slate-900 mb-3">{content.starlinkTitle}</h3>
+              <p className="text-slate-500 leading-relaxed">{content.starlinkDesc}</p>
             </div>
             <Link to="/services" className="w-full mt-8 py-3 rounded-xl border border-slate-200 text-sm font-bold text-center hover:bg-slate-50 transition-colors">
               Détails techniques &rarr;
@@ -68,9 +93,9 @@ export default function Home() {
               <span className="bg-teal/10 text-teal px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider mb-4 inline-block">
                 Nouveau Service
               </span>
-              <h3 className="text-3xl font-bold text-navy mb-4">Logiciels de Gestion Pro</h3>
+              <h3 className="text-3xl font-bold text-navy mb-4">{content.logicielTitle}</h3>
               <p className="text-slate-600 mb-6 leading-relaxed">
-                Installation et configuration de solutions de gestion sur mesure pour automatiser votre activité : suivi des ventes, gestion des stocks, et comptabilité. Idéal pour :
+                {content.logicielDesc}
               </p>
               <div className="grid grid-cols-2 gap-3">
                 {['Hôtels', 'Restaurants', 'Quincailleries', 'Boutiques & Commerces'].map(tag => (
@@ -98,8 +123,8 @@ export default function Home() {
           >
             <div className="text-5xl">📹</div>
             <div className="mt-8">
-              <h3 className="text-2xl font-bold mb-3">Vidéosurveillance</h3>
-              <p className="text-teal-50/80 mb-6 font-medium">Accès distant HD sur smartphone pour votre villa ou commerce.</p>
+              <h3 className="text-2xl font-bold mb-3">{content.videoTitle}</h3>
+              <p className="text-teal-50/80 mb-6 font-medium">{content.videoDesc}</p>
               <ul className="text-sm space-y-2 opacity-90 font-medium">
                 <li className="flex items-center gap-2">• Vision nocturne haute résolution</li>
                 <li className="flex items-center gap-2">• Détection intelligente par IA</li>
@@ -116,8 +141,8 @@ export default function Home() {
             className="md:col-span-6 glass-card hover:glass-card-hover flex flex-col items-center justify-center text-center group"
           >
             <div className="text-5xl mb-6 group-hover:scale-110 transition-transform">💻</div>
-            <h3 className="text-2xl font-bold text-slate-900 mb-3">Développement Web</h3>
-            <p className="text-slate-500 mb-6 leading-relaxed">Applications sur mesure et sites vitrines optimisés SEO.</p>
+            <h3 className="text-2xl font-bold text-slate-900 mb-3">{content.webTitle}</h3>
+            <p className="text-slate-500 mb-6 leading-relaxed">{content.webDesc}</p>
             <div className="flex flex-wrap justify-center gap-2">
               {['REACT', 'PHP', 'SEO'].map(tag => (
                 <span key={tag} className="px-3 py-1 bg-slate-100 text-slate-600 rounded-lg text-[10px] font-bold tracking-wider">{tag}</span>
@@ -138,8 +163,8 @@ export default function Home() {
                 <path d="M16.05 2.05c-7.7 0-13.9 6.2-13.9 13.9 0 2.46.64 4.86 1.85 6.98L2 29.95l7.18-1.88c2.05 1.1 4.38 1.68 6.82 1.68 7.68 0 13.9-6.2 13.9-13.9S23.75 2.05 16.05 2.05z"></path>
               </svg>
             </div>
-            <p className="text-sm font-bold text-slate-400 uppercase tracking-widest mb-2">Dépannage Urgent</p>
-            <p className="text-2xl md:text-3xl font-black text-slate-900 mb-2">+221 77 776 85 73</p>
+            <p className="text-sm font-bold text-slate-400 uppercase tracking-widest mb-2">{content.urgentText}</p>
+            <p className="text-2xl md:text-3xl font-black text-slate-900 mb-2">{content.urgentPhone}</p>
             <span className="text-xs text-slate-500 font-medium">Disponible 24h/7 pour interventions à domicile</span>
           </MotionDiv>
 
@@ -204,6 +229,6 @@ export default function Home() {
           ))}
         </div>
       </section>
-    </div>
+    </main>
   );
 }

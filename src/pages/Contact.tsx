@@ -2,6 +2,10 @@ import React, { useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Mail, Phone, MapPin, Send, CheckCircle, FileText, MessageSquare, Paperclip, ChevronDown } from 'lucide-react';
 
+import { db } from '../lib/firebase';
+import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import SEO from '../components/SEO';
+
 const MotionDiv = motion.div;
 
 export default function Contact() {
@@ -21,14 +25,56 @@ export default function Contact() {
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setStatus('sending');
-    
-    // Simulate EmailJS sending
-    setTimeout(() => {
+
+    try {
+      const formData = new FormData(e.currentTarget as HTMLFormElement);
+      
+      let collectionName = activeTab === 'contact' ? 'messages' : 'quotes';
+      let payload: any = {
+        createdAt: serverTimestamp(),
+        status: 'new'
+      };
+
+      if (activeTab === 'contact') {
+        payload = {
+          ...payload,
+          name: formData.get('user_name') as string || '',
+          email: formData.get('user_email') as string || '',
+          subject: formData.get('user_subject') as string || '',
+          message: formData.get('message') as string || '',
+        };
+      } else {
+        payload = {
+          ...payload,
+          name: formData.get('company_name') as string || '',
+          email: formData.get('user_email') as string || '',
+          serviceType: formData.get('service_type') as string || '',
+          budgetRange: (formData.get('budget_range') as string) || 'Non défini',
+          details: formData.get('project_details') as string || '',
+        };
+        // NOTE: File upload requires Firebase Storage. 
+        // For now, we only upload the text. Let's inform the user via UI or just handle text for this version.
+      }
+
+      await addDoc(collection(db, collectionName), payload);
+      
+      // Envoi de l'email via l'extension Firebase Trigger Email
+      await addDoc(collection(db, 'mail'), {
+        to: 'infotechprosn@gmail.com',
+        message: {
+          subject: activeTab === 'contact' ? `Nouveau message de ${payload.name}` : `Nouvelle demande de devis de ${payload.name}`,
+          html: activeTab === 'contact' 
+            ? `<p>Nouveau message de <b>${payload.name}</b> (${payload.email})</p><p>Sujet: ${payload.subject}</p><p>Message: ${payload.message}</p>`
+            : `<p>Nouvelle demande de devis de <b>${payload.name}</b> (${payload.email})</p><p>Service: ${payload.serviceType}</p><p>Budget: ${payload.budgetRange}</p><p>Détails: ${payload.details}</p>`,
+        }
+      });
+      
       setStatus('success');
-      setStatusMessage("Merci ! Votre demande a bien été envoyée à Infotech Pro Sn. (Simulation)");
+      setStatusMessage("Merci ! Votre demande a bien été reçue.");
+      
       if (activeTab === 'contact' && formRef.current) formRef.current.reset();
       if (activeTab === 'devis' && devisFormRef.current) {
         devisFormRef.current.reset();
@@ -39,7 +85,13 @@ export default function Contact() {
         setStatus('idle');
         setStatusMessage("Nous vous répondrons dans les plus brefs délais.");
       }, 5000);
-    }, 2000);
+      
+    } catch (error) {
+      console.error(error);
+      setStatus('error');
+      setStatusMessage("Erreur lors de l'envoi. Veuillez réessayer plus tard.");
+      setTimeout(() => setStatus('idle'), 5000);
+    }
   };
 
     /* 
@@ -59,7 +111,11 @@ export default function Contact() {
     */
 
   return (
-    <div className="pt-24 pb-20">
+    <main className="pt-24 pb-20">
+      <SEO 
+        title="Contactez-nous | Infotech Pro Sn" 
+        description="Besoin d'un dépannage urgent, d'une installation réseau ou d'un site web ? Notre équipe est à votre écoute sur la Petite Côte."
+      />
       <div className="container">
         <div className="text-center mb-16">
           <p className="text-accent font-bold uppercase tracking-widest text-sm mb-4">Contact</p>
@@ -356,6 +412,6 @@ export default function Contact() {
           </div>
         </div>
       </div>
-    </div>
+    </main>
   );
 }

@@ -2,10 +2,25 @@ import React from 'react';
 import { motion } from 'motion/react';
 import { Target, Lightbulb, Users, Award, Shield, Settings, CheckCircle, ArrowRight, Zap, Globe, Heart } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { usePageContent } from '../hooks/usePageContent';
+import SEO from '../components/SEO';
 
 const MotionDiv = motion.div;
 
+const DEFAULT_CONTENT = {
+  badge: "À propos d'Infotech Pro Sn",
+  title: "Expertise technique,\n<span class=\"text-accent\">engagement local.</span>",
+  subtitle: "Infotech Pro Sn est née de la volonté d'offrir un support technique de haut niveau à Saly et Mbour, alliant réactivité internationale et proximité sénégalaise.",
+  histoireTitle: "Notre Histoire",
+  histoireP1: "Basée au cœur de la Petite Côte, notre agence s'est rapidement imposée comme le partenaire de confiance des particuliers et des professionnels exigeants.",
+  histoireP2: "De l'installation de solutions de connectivité par satellite à la sécurisation des espaces par la vidéosurveillance intelligente, nous repoussons les limites du possible pour connecter le Sénégal au reste du monde.",
+  mission: "Simplifier la technologie pour nos clients au quotidien.",
+  vision: "Devenir le pilier technologique de la Petite Côte."
+};
+
 export default function About() {
+  const content = usePageContent('about', DEFAULT_CONTENT);
+  
   const stats = [
     { label: "Interventions", value: "500+", icon: <Zap className="text-orange-500" /> },
     { label: "Clients satisfaits", value: "300+", icon: <Heart className="text-pink-500" /> },
@@ -14,12 +29,16 @@ export default function About() {
   ];
 
   return (
-    <div className="pt-24 pb-20 relative overflow-hidden">
+    <main className="pt-24 pb-20 relative overflow-hidden">
+      <SEO 
+        title="À Propos | Infotech Pro Sn" 
+        description="Infotech Pro Sn est née de la volonté d'offrir un support technique de haut niveau à Saly et Mbour."
+      />
       {/* Background Decor */}
       <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-accent/5 rounded-full blur-[120px] -z-10" />
       <div className="absolute bottom-0 left-0 w-[500px] h-[500px] bg-teal/5 rounded-full blur-[120px] -z-10" />
 
-      <div className="container">
+      <section className="container">
         {/* Header */}
         <div className="flex flex-col lg:flex-row gap-12 items-end mb-24">
           <MotionDiv 
@@ -28,13 +47,13 @@ export default function About() {
             transition={{ duration: 0.8 }}
             className="flex-1 px-4 lg:px-0"
           >
-            <p className="text-accent font-bold uppercase tracking-widest text-sm mb-4">À propos d'Infotech Pro Sn</p>
-            <h1 className="text-4xl md:text-7xl font-bold text-navy mb-8 leading-tight">
-              Expertise technique, <br />
-              <span className="text-accent">engagement local.</span>
-            </h1>
+            <p className="text-accent font-bold uppercase tracking-widest text-sm mb-4">{content.badge}</p>
+            <h1 
+              className="text-4xl md:text-7xl font-bold text-navy mb-8 leading-tight whitespace-pre-line"
+              dangerouslySetInnerHTML={{ __html: content.title }}
+            />
             <p className="text-xl text-muted leading-relaxed max-w-2xl">
-              Infotech Pro Sn est née de la volonté d'offrir un support technique de haut niveau à Saly et Mbour, alliant réactivité internationale et proximité sénégalaise.
+              {content.subtitle}
             </p>
           </MotionDiv>
           
@@ -65,14 +84,10 @@ export default function About() {
             className="md:col-span-8 md:row-span-2 glass-card hover:glass-card-hover flex flex-col justify-center bg-navy/5 relative overflow-hidden group"
           >
             <div className="relative z-10">
-              <h3 className="text-3xl font-bold text-navy mb-6">Notre Histoire</h3>
+              <h3 className="text-3xl font-bold text-navy mb-6">{content.histoireTitle}</h3>
               <div className="space-y-4 text-lg text-muted leading-relaxed">
-                <p>
-                  Basée au cœur de la Petite Côte, notre agence s'est rapidement imposée comme le partenaire de confiance des particuliers et des professionnels exigeants.
-                </p>
-                <p>
-                  De l'installation de solutions de connectivité par satellite à la sécurisation des espaces par la vidéosurveillance intelligente, nous repoussons les limites du possible pour connecter le Sénégal au reste du monde.
-                </p>
+                <p>{content.histoireP1}</p>
+                <p>{content.histoireP2}</p>
               </div>
             </div>
             <div className="absolute top-0 right-0 w-32 h-32 bg-accent/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2 group-hover:scale-150 transition-transform duration-700" />
@@ -91,7 +106,7 @@ export default function About() {
             </div>
             <div>
               <h3 className="text-xl font-bold text-navy mb-2">Notre Mission</h3>
-              <p className="text-sm text-muted leading-relaxed font-medium">Simplifier la technologie pour nos clients au quotidien.</p>
+              <p className="text-sm text-muted leading-relaxed font-medium">{content.mission}</p>
             </div>
           </MotionDiv>
 
@@ -108,7 +123,7 @@ export default function About() {
             </div>
             <div>
               <h3 className="text-xl font-bold text-navy mb-2">Notre Vision</h3>
-              <p className="text-sm text-muted leading-relaxed font-medium">Devenir le pilier technologique de la Petite Côte.</p>
+              <p className="text-sm text-muted leading-relaxed font-medium">{content.vision}</p>
             </div>
           </MotionDiv>
         </div>
@@ -210,7 +225,7 @@ export default function About() {
           <div className="absolute top-0 right-0 w-[400px] h-[400px] bg-accent/20 rounded-full blur-[100px] translate-x-1/4 -translate-y-1/4" />
           <div className="absolute bottom-0 left-0 w-[300px] h-[300px] bg-teal/10 rounded-full blur-[80px] -translate-x-1/4 translate-y-1/4" />
         </MotionDiv>
-      </div>
-    </div>
+      </section>
+    </main>
   );
 }

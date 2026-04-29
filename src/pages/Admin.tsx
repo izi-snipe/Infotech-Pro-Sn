@@ -1,0 +1,466 @@
+import React, { useState, useEffect } from 'react';
+import { db, auth } from '../lib/firebase';
+import { collection, query, orderBy, onSnapshot, updateDoc, doc, deleteDoc, setDoc, getDoc, serverTimestamp } from 'firebase/firestore';
+import { signInWithPopup, GoogleAuthProvider, signOut } from 'firebase/auth';
+import { format } from 'date-fns';
+import { fr } from 'date-fns/locale';
+import { Clock, CheckCircle, Phone, XCircle, Trash2, Mail, Briefcase, FileText, Layers, Save, Edit3 } from 'lucide-react';
+import SEO from '../components/SEO';
+
+const PAGES_CONFIG: Record<string, { title: string, defaultContent: Record<string, string> }> = {
+  'home': {
+    title: 'Accueil',
+    defaultContent: {
+      heroBadge: "Expertise Certifiée",
+      heroTitle: "L'informatique <br /> sans compromis.",
+      heroSubtitle: "Partenaire technique privilégié sur la Petite Côte pour vos installations Starlink, vidéosurveillance, logiciels de gestion et développements Web.",
+      starlinkTitle: "Installation Starlink",
+      starlinkDesc: "Haut débit par satellite partout, même en zone isolée. Vitesse stable et latence faible.",
+      logicielTitle: "Logiciels de Gestion Pro",
+      logicielDesc: "Installation et configuration de solutions de gestion sur mesure pour automatiser votre activité : suivi des ventes, gestion des stocks, et comptabilité.",
+      videoTitle: "Vidéosurveillance",
+      videoDesc: "Accès distant HD sur smartphone pour votre villa ou commerce.",
+      webTitle: "Développement Web",
+      webDesc: "Applications sur mesure et sites vitrines optimisés SEO.",
+      urgentText: "Disponible 24h/7 pour interventions à domicile",
+      urgentPhone: "+221 77 776 85 73"
+    }
+  },
+  'about': {
+    title: 'À Propos',
+    defaultContent: {
+      badge: "À propos d'Infotech Pro Sn",
+      title: "Expertise technique, engagement local.",
+      subtitle: "Infotech Pro Sn est née de la volonté d'offrir un support technique de haut niveau à Saly et Mbour, alliant réactivité internationale et proximité sénégalaise.",
+      histoireTitle: "Notre Histoire",
+      histoireP1: "Basée au cœur de la Petite Côte, notre agence s'est rapidement imposée comme le partenaire de confiance des particuliers et des professionnels exigeants.",
+      histoireP2: "De l'installation de solutions de connectivité par satellite à la sécurisation des espaces par la vidéosurveillance intelligente, nous repoussons les limites du possible.",
+      mission: "Simplifier la technologie pour nos clients au quotidien.",
+      vision: "Devenir le pilier technologique de la Petite Côte."
+    }
+  },
+  'services': {
+    title: 'Services',
+    defaultContent: {
+      badge: "Nos Services",
+      title: "L'expertise technique à votre service.",
+      subtitle: "Nous couvrons l'ensemble de vos besoins technologiques. De l'infrastructure réseau à la création de votre identité numérique.",
+    }
+  },
+  'streaming': {
+    title: 'Streaming & Média',
+    defaultContent: {
+      badge: "Entreprise & Événementiel",
+      title: "Captation & Live Streaming",
+      subtitle: "Nous proposons des solutions professionnelles sur-mesure pour la couverture de vos événements. De la captation d'image à la diffusion en direct, en passant par le montage vidéo et la visioconférence.",
+      heroTitle: "Qualité Broadcast pour vos événements",
+      heroDesc: "Faites rayonner votre entreprise à l'international grâce à une diffusion en direct stable et professionnelle sur les plateformes de votre choix."
+    }
+  }
+};
+
+export default function Admin() {
+  const [user, setUser] = useState(auth.currentUser);
+  const [quotes, setQuotes] = useState<any[]>([]);
+  const [messages, setMessages] = useState<any[]>([]);
+  const [activeTab, setActiveTab] = useState<'quotes' | 'messages' | 'pages'>('quotes');
+  const [error, setError] = useState('');
+
+  // CMS State
+  const [selectedPage, setSelectedPage] = useState<string>('home');
+  const [pageData, setPageData] = useState<Record<string, string>>({});
+  const [isSavingPage, setIsSavingPage] = useState(false);
+  const [pageSaveMessage, setPageSaveMessage] = useState('');
+
+  useEffect(() => {
+    const unsubAuth = auth.onAuthStateChanged(setUser);
+    return () => unsubAuth();
+  }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    
+    const qQuotes = query(collection(db, 'quotes'), orderBy('createdAt', 'desc'));
+    const unsubQuotes = onSnapshot(qQuotes, (snapshot) => {
+      setQuotes(snapshot.docs.map(d => ({ id: d.id, ...d.data() })));
+    }, (err) => {
+      console.error(err);
+      setError("Erreur de chargement ou permissions insuffisantes.");
+    });
+
+    const qMessages = query(collection(db, 'messages'), orderBy('createdAt', 'desc'));
+    const unsubMessages = onSnapshot(qMessages, (snapshot) => {
+      setMessages(snapshot.docs.map(d => ({ id: d.id, ...d.data() })));
+    });
+
+    return () => {
+      unsubQuotes();
+      unsubMessages();
+    };
+  }, [user]);
+
+  // Load selected page data when tab changes
+  useEffect(() => {
+    if (!user || activeTab !== 'pages') return;
+    
+    const loadPage = async () => {
+      try {
+        const docSnap = await getDoc(doc(db, 'pages', selectedPage));
+        if (docSnap.exists() && docSnap.data().content) {
+          try {
+            const parsed = JSON.parse(docSnap.data().content);
+            setPageData({ ...PAGES_CONFIG[selectedPage].defaultContent, ...parsed });
+          } catch(e) {
+            setPageData(PAGES_CONFIG[selectedPage].defaultContent);
+          }
+        } else {
+          setPageData(PAGES_CONFIG[selectedPage].defaultContent);
+        }
+      } catch (err) {
+        console.error(err);
+        setPageData(PAGES_CONFIG[selectedPage].defaultContent);
+      }
+    };
+    loadPage();
+  }, [user, activeTab, selectedPage]);
+
+  const handleLogin = async () => {
+    try {
+      const provider = new GoogleAuthProvider();
+      await signInWithPopup(auth, provider);
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const handleStatusChange = async (collectionName: string, id: string, newStatus: string) => {
+    try {
+      await updateDoc(doc(db, collectionName, id), { status: newStatus });
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const handleDelete = async (collectionName: string, id: string) => {
+    if (!window.confirm("Êtes-vous sûr de vouloir supprimer ceci ?")) return;
+    try {
+      await deleteDoc(doc(db, collectionName, id));
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const handlePageFieldChange = (key: string, value: string) => {
+    setPageData(prev => ({ ...prev, [key]: value }));
+  };
+
+  const savePage = async () => {
+    setIsSavingPage(true);
+    setPageSaveMessage('');
+    try {
+      const payload = {
+        title: PAGES_CONFIG[selectedPage].title,
+        slug: selectedPage,
+        content: JSON.stringify(pageData),
+        updatedAt: serverTimestamp()
+      };
+      await setDoc(doc(db, 'pages', selectedPage), payload);
+      setPageSaveMessage("Modifications enregistrées !");
+      setTimeout(() => setPageSaveMessage(''), 3000);
+    } catch (err) {
+      console.error(err);
+      setPageSaveMessage("Erreur lors de l'enregistrement.");
+    } finally {
+      setIsSavingPage(false);
+    }
+  };
+
+  if (!user) {
+    return (
+      <main className="pt-32 pb-20 min-h-screen flex items-center justify-center bg-slate-50">
+        <SEO title="Connexion Admin | Infotech Pro Sn" description="Espace d'administration." />
+        <div className="bg-white p-10 rounded-2xl shadow-lg max-w-md w-full text-center">
+          <h1 className="text-2xl font-bold text-navy mb-4">Espace Admin</h1>
+          <p className="text-slate-500 mb-8">Connectez-vous avec votre compte administrateur pour accéder à la gestion des requêtes.</p>
+          <button 
+            onClick={handleLogin}
+            className="w-full bg-accent hover:bg-accent/90 text-white font-bold py-3 px-6 rounded-xl transition-all flex justify-center items-center gap-2"
+          >
+            Se connecter avec Google
+          </button>
+        </div>
+      </main>
+    );
+  }
+
+  if (user.email !== 'infotechprosn@gmail.com') {
+    return (
+      <main className="pt-32 pb-20 min-h-screen flex items-center justify-center bg-slate-50">
+        <SEO title="Accès Refusé | Infotech Pro Sn" description="Accès refusé" />
+        <div className="bg-white p-10 rounded-2xl shadow-lg max-w-md w-full text-center">
+          <div className="w-16 h-16 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto mb-4">
+            <XCircle size={32} />
+          </div>
+          <h1 className="text-2xl font-bold text-red-600 mb-4">Accès Refusé</h1>
+          <p className="text-slate-500 mb-8">
+            L'adresse email <b>{user.email}</b> n'est pas autorisée à accéder à cet espace d'administration.
+          </p>
+          <button 
+            onClick={() => signOut(auth)}
+            className="w-full bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold py-3 px-6 rounded-xl transition-all flex justify-center items-center gap-2"
+          >
+            Se déconnecter
+          </button>
+        </div>
+      </main>
+    );
+  }
+
+  const getStatusColor = (status: string) => {
+    switch(status) {
+      case 'new': return 'bg-blue-100 text-blue-800 border-blue-200';
+      case 'reviewed': return 'bg-yellow-100 text-yellow-800 border-yellow-200';
+      case 'contacted': return 'bg-teal/10 text-teal border-teal/20';
+      case 'closed': return 'bg-slate-100 text-slate-800 border-slate-200';
+      default: return 'bg-slate-100 text-slate-800';
+    }
+  };
+
+  const getStatusText = (status: string) => {
+    switch(status) {
+      case 'new': return 'Nouveau';
+      case 'reviewed': return 'En cours de revue';
+      case 'contacted': return 'Contacté';
+      case 'closed': return 'Clôturé';
+      default: return status;
+    }
+  };
+
+  return (
+    <main className="pt-24 pb-20 min-h-screen bg-slate-50">
+      <SEO title="Tableau de bord Admin | Infotech Pro Sn" description="Gestion CMS et contacts." />
+      <div className="container max-w-6xl mx-auto px-4">
+        <div className="flex flex-col md:flex-row justify-between items-center mb-8 gap-4">
+          <div>
+            <h1 className="text-3xl font-bold text-navy">Tableau de bord Admin</h1>
+            <p className="text-slate-500">Gérez vos demandes de devis et messages de contact.</p>
+          </div>
+          <div className="flex items-center gap-4">
+            <span className="text-sm font-medium text-slate-600">{user.email}</span>
+            <button 
+              onClick={() => signOut(auth)}
+              className="text-sm text-red-500 hover:text-red-700 font-bold transition-colors"
+            >
+              Déconnexion
+            </button>
+          </div>
+        </div>
+
+        {error && (
+          <div className="bg-red-50 text-red-600 p-4 rounded-xl mb-8 border border-red-100">
+            {error} (Assurez-vous que votre email <b>{user.email}</b> est bien l'admin défini dans les règles Firestore).
+          </div>
+        )}
+
+        <div className="flex gap-2 mb-6 border-b border-slate-200 pb-2">
+          <button 
+            onClick={() => setActiveTab('quotes')}
+            className={`px-6 py-3 rounded-lg font-bold text-sm transition-all flex items-center gap-2 ${activeTab === 'quotes' ? 'bg-navy text-white' : 'text-slate-500 hover:bg-slate-100'}`}
+          >
+            <Briefcase size={18} /> Demandes de Devis ({quotes.filter(q => q.status === 'new').length})
+          </button>
+          <button 
+            onClick={() => setActiveTab('messages')}
+            className={`px-6 py-3 rounded-lg font-bold text-sm transition-all flex items-center gap-2 ${activeTab === 'messages' ? 'bg-navy text-white' : 'text-slate-500 hover:bg-slate-100'}`}
+          >
+            <Mail size={18} /> Messages Rapides ({messages.filter(m => m.status === 'new').length})
+          </button>
+          <button 
+            onClick={() => setActiveTab('pages')}
+            className={`px-6 py-3 rounded-lg font-bold text-sm transition-all flex items-center gap-2 ${activeTab === 'pages' ? 'bg-navy text-white' : 'text-slate-500 hover:bg-slate-100'}`}
+          >
+            <Layers size={18} /> Contenu des Pages
+          </button>
+        </div>
+
+        <div className="space-y-6">
+          {activeTab === 'pages' && (
+            <div className="flex flex-col md:flex-row gap-8">
+              {/* Sidebar */}
+              <div className="w-full md:w-64 shrink-0 flex flex-col gap-2">
+                <h3 className="font-bold text-navy mb-4">Sélectionnez une page</h3>
+                {Object.keys(PAGES_CONFIG).map(slug => (
+                  <button
+                    key={slug}
+                    onClick={() => setSelectedPage(slug)}
+                    className={`w-full text-left px-4 py-3 rounded-xl font-medium transition-all flex items-center justify-between ${selectedPage === slug ? 'bg-accent text-white shadow-md' : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'}`}
+                  >
+                    {PAGES_CONFIG[slug].title}
+                    <Edit3 size={16} className={selectedPage === slug ? 'opacity-100' : 'opacity-0'} />
+                  </button>
+                ))}
+              </div>
+
+              {/* Editor */}
+              <div className="flex-1 bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-slate-200">
+                <div className="flex items-center justify-between mb-8 pb-6 border-b border-slate-100">
+                  <div>
+                    <h2 className="text-2xl font-bold text-navy">Éditer : {PAGES_CONFIG[selectedPage].title}</h2>
+                    <p className="text-slate-500 text-sm mt-1">Modifiez les textes affichés sur cette page.</p>
+                  </div>
+                  <button 
+                    onClick={savePage}
+                    disabled={isSavingPage}
+                    className="bg-teal hover:bg-teal/90 text-white font-bold py-2 px-6 rounded-xl transition-all flex items-center gap-2"
+                  >
+                    {isSavingPage ? <div className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" /> : <Save size={18} />}
+                    Enregistrer
+                  </button>
+                </div>
+
+                {pageSaveMessage && (
+                  <div className={`p-4 rounded-xl mb-8 font-bold ${pageSaveMessage.includes('Erreur') ? 'bg-red-50 text-red-600' : 'bg-green-50 text-green-600'}`}>
+                    {pageSaveMessage}
+                  </div>
+                )}
+
+                <div className="space-y-6">
+                  {Object.keys(PAGES_CONFIG[selectedPage].defaultContent).map(key => {
+                    const val = pageData[key] || '';
+                    const isLongText = val.length > 60 || key.toLowerCase().includes('desc') || key.toLowerCase().includes('subtitle') || key.toLowerCase().includes('histoire');
+                    
+                    return (
+                      <div key={key} className="space-y-2">
+                        <label className="text-sm font-bold text-navy ml-1 capitalize">{key.replace(/([A-Z])/g, ' $1').trim()}</label>
+                        {isLongText ? (
+                          <textarea 
+                            value={val}
+                            onChange={(e) => handlePageFieldChange(key, e.target.value)}
+                            rows={3}
+                            className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-accent focus:border-transparent outline-none transition-all resize-y"
+                          />
+                        ) : (
+                          <input 
+                            type="text"
+                            value={val}
+                            onChange={(e) => handlePageFieldChange(key, e.target.value)}
+                            className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-accent focus:border-transparent outline-none transition-all"
+                          />
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'quotes' && quotes.map(quote => (
+            <div key={quote.id} className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 hover:shadow-md transition-all">
+              <div className="flex flex-col md:flex-row justify-between md:items-start gap-4 mb-4">
+                <div>
+                  <div className="flex items-center gap-3 mb-2">
+                    <h3 className="text-xl font-bold text-navy">{quote.name}</h3>
+                    <span className={`px-3 py-1 rounded-full text-xs font-bold border ${getStatusColor(quote.status)}`}>
+                      {getStatusText(quote.status)}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-4 text-sm text-slate-500 mb-2">
+                    <span className="flex items-center gap-1"><Mail size={14} /> {quote.email}</span>
+                    <span className="flex items-center gap-1"><Clock size={14} /> {quote.createdAt ? format(quote.createdAt.toDate(), 'PPP à HH:mm', { locale: fr }) : 'Récent'}</span>
+                  </div>
+                </div>
+                <div className="flex bg-slate-50 rounded-lg p-1 border border-slate-200">
+                  <select 
+                    value={quote.status}
+                    onChange={(e) => handleStatusChange('quotes', quote.id, e.target.value)}
+                    className="bg-transparent text-sm font-bold text-navy outline-none cursor-pointer pr-4"
+                  >
+                    <option value="new">Nouveau</option>
+                    <option value="reviewed">En revue</option>
+                    <option value="contacted">Contacté</option>
+                    <option value="closed">Clôturé</option>
+                  </select>
+                  <button onClick={() => handleDelete('quotes', quote.id)} className="ml-2 p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-md transition-colors">
+                    <Trash2 size={16} />
+                  </button>
+                </div>
+              </div>
+              
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl mb-4 border border-slate-100">
+                <div>
+                  <span className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Service Démandé</span>
+                  <span className="font-bold text-accent">{quote.serviceType}</span>
+                </div>
+                <div>
+                  <span className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Budget</span>
+                  <span className="font-medium text-navy">{quote.budgetRange}</span>
+                </div>
+              </div>
+              
+              <div>
+                <span className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Détails du projet</span>
+                <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-wrap bg-slate-50 p-4 rounded-xl border border-slate-100 italic">
+                  "{quote.details}"
+                </p>
+              </div>
+            </div>
+          ))}
+
+          {activeTab === 'messages' && messages.map(msg => (
+            <div key={msg.id} className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 hover:shadow-md transition-all">
+              <div className="flex flex-col md:flex-row justify-between md:items-start gap-4 mb-4">
+                <div>
+                  <div className="flex items-center gap-3 mb-2">
+                    <h3 className="text-xl font-bold text-navy">{msg.name}</h3>
+                    <span className={`px-3 py-1 rounded-full text-xs font-bold border ${getStatusColor(msg.status)}`}>
+                      {getStatusText(msg.status)}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-4 text-sm text-slate-500 mb-2">
+                    <span className="flex items-center gap-1"><Mail size={14} /> {msg.email}</span>
+                    <span className="flex items-center gap-1"><Clock size={14} /> {msg.createdAt ? format(msg.createdAt.toDate(), 'PPP à HH:mm', { locale: fr }) : 'Récent'}</span>
+                  </div>
+                </div>
+                <div className="flex bg-slate-50 rounded-lg p-1 border border-slate-200">
+                  <select 
+                    value={msg.status}
+                    onChange={(e) => handleStatusChange('messages', msg.id, e.target.value)}
+                    className="bg-transparent text-sm font-bold text-navy outline-none cursor-pointer pr-4"
+                  >
+                    <option value="new">Nouveau</option>
+                    <option value="reviewed">En revue</option>
+                    <option value="contacted">Contacté</option>
+                    <option value="closed">Clôturé</option>
+                  </select>
+                  <button onClick={() => handleDelete('messages', msg.id)} className="ml-2 p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-md transition-colors">
+                    <Trash2 size={16} />
+                  </button>
+                </div>
+              </div>
+              
+              <div className="mb-4">
+                <span className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Sujet</span>
+                <span className="font-bold text-accent">{msg.subject}</span>
+              </div>
+              
+              <div>
+                <span className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Message</span>
+                <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-wrap bg-slate-50 p-4 rounded-xl border border-slate-100 italic">
+                  "{msg.message}"
+                </p>
+              </div>
+            </div>
+          ))}
+
+          {((activeTab === 'quotes' && quotes.length === 0) || (activeTab === 'messages' && messages.length === 0)) && (
+            <div className="text-center py-20 bg-white rounded-2xl border border-slate-200 border-dashed">
+              <FileText className="mx-auto text-slate-300 mb-4" size={48} />
+              <p className="text-slate-500 font-medium">Aucune donnée pour le moment.</p>
+            </div>
+          )}
+        </div>
+      </div>
+    </main>
+  );
+}
