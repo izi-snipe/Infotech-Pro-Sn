@@ -33,6 +33,7 @@ export default function Footer() {
             <Link to="/services" className="hover:text-accent transition-colors">Services</Link>
             <Link to="/about" className="hover:text-accent transition-colors">À Propos</Link>
             <Link to="/contact" className="hover:text-accent transition-colors">Contact</Link>
+            <Link to="/admin" className="hover:text-accent transition-colors">Administration</Link>
           </nav>
           
           <div className="flex items-center gap-5">
