@@ -227,20 +227,20 @@ export default function Admin() {
 
   const getStatusColor = (status: string) => {
     switch(status) {
-      case 'new': return 'bg-blue-100 text-blue-800 border-blue-200';
+      case 'new': return 'bg-red-100 text-red-800 border-red-200';
       case 'reviewed': return 'bg-yellow-100 text-yellow-800 border-yellow-200';
-      case 'contacted': return 'bg-teal/10 text-teal border-teal/20';
-      case 'closed': return 'bg-slate-100 text-slate-800 border-slate-200';
+      case 'contacted': return 'bg-blue-100 text-blue-800 border-blue-200';
+      case 'closed': return 'bg-green-100 text-green-800 border-green-200';
       default: return 'bg-slate-100 text-slate-800';
     }
   };
 
   const getStatusText = (status: string) => {
     switch(status) {
-      case 'new': return 'Nouveau';
-      case 'reviewed': return 'En cours de revue';
-      case 'contacted': return 'Contacté';
-      case 'closed': return 'Clôturé';
+      case 'new': return 'Non traité';
+      case 'reviewed': return 'En cours';
+      case 'contacted': return 'En attente de réponse';
+      case 'closed': return 'Traité';
       default: return status;
     }
   };
@@ -379,20 +379,30 @@ export default function Admin() {
                     <span className="flex items-center gap-1"><Clock size={14} /> {quote.createdAt ? format(quote.createdAt.toDate(), 'PPP à HH:mm', { locale: fr }) : 'Récent'}</span>
                   </div>
                 </div>
-                <div className="flex bg-slate-50 rounded-lg p-1 border border-slate-200">
+                <div className="flex bg-slate-50 lg:bg-transparent lg:border-none rounded-lg p-1 border border-slate-200 items-center">
                   <select 
                     value={quote.status}
                     onChange={(e) => handleStatusChange('quotes', quote.id, e.target.value)}
-                    className="bg-transparent text-sm font-bold text-navy outline-none cursor-pointer pr-4"
+                    className="bg-transparent text-sm font-bold text-navy outline-none cursor-pointer pr-2 border border-slate-200 rounded-md px-2 py-1 mr-2"
                   >
-                    <option value="new">Nouveau</option>
-                    <option value="reviewed">En revue</option>
-                    <option value="contacted">Contacté</option>
-                    <option value="closed">Clôturé</option>
+                    <option value="new">Non traité</option>
+                    <option value="reviewed">En cours</option>
+                    <option value="contacted">En attente de réponse</option>
+                    <option value="closed">Traité</option>
                   </select>
-                  <button onClick={() => handleDelete('quotes', quote.id)} className="ml-2 p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-md transition-colors">
-                    <Trash2 size={16} />
-                  </button>
+                  <div className="flex border border-slate-200 rounded-md bg-white">
+                    <a 
+                      href={`mailto:${quote.email}?subject=RE: Demande de devis - ${quote.serviceType}`}
+                      className="p-1.5 text-blue-500 hover:text-blue-700 hover:bg-blue-50 rounded-l-md border-r border-slate-100 transition-colors flex items-center gap-1"
+                      title="Répondre"
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 17 4 12 9 7"></polyline><path d="M20 18v-2a4 4 0 0 0-4-4H4"></path></svg>
+                      <span className="hidden sm:inline text-xs font-bold mr-1">Rép.</span>
+                    </a>
+                    <button onClick={() => handleDelete('quotes', quote.id)} className="p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-r-md transition-colors" title="Supprimer">
+                      <Trash2 size={16} />
+                    </button>
+                  </div>
                 </div>
               </div>
               
@@ -431,20 +441,30 @@ export default function Admin() {
                     <span className="flex items-center gap-1"><Clock size={14} /> {msg.createdAt ? format(msg.createdAt.toDate(), 'PPP à HH:mm', { locale: fr }) : 'Récent'}</span>
                   </div>
                 </div>
-                <div className="flex bg-slate-50 rounded-lg p-1 border border-slate-200">
+                <div className="flex bg-slate-50 lg:bg-transparent lg:border-none rounded-lg p-1 border border-slate-200 items-center">
                   <select 
                     value={msg.status}
                     onChange={(e) => handleStatusChange('messages', msg.id, e.target.value)}
-                    className="bg-transparent text-sm font-bold text-navy outline-none cursor-pointer pr-4"
+                    className="bg-transparent text-sm font-bold text-navy outline-none cursor-pointer pr-2 border border-slate-200 rounded-md px-2 py-1 mr-2"
                   >
-                    <option value="new">Nouveau</option>
-                    <option value="reviewed">En revue</option>
-                    <option value="contacted">Contacté</option>
-                    <option value="closed">Clôturé</option>
+                    <option value="new">Non traité</option>
+                    <option value="reviewed">En cours</option>
+                    <option value="contacted">En attente de réponse</option>
+                    <option value="closed">Traité</option>
                   </select>
-                  <button onClick={() => handleDelete('messages', msg.id)} className="ml-2 p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-md transition-colors">
-                    <Trash2 size={16} />
-                  </button>
+                  <div className="flex border border-slate-200 rounded-md bg-white">
+                    <a 
+                      href={`mailto:${msg.email}?subject=RE: ${msg.subject || 'Votre message'}`}
+                      className="p-1.5 text-blue-500 hover:text-blue-700 hover:bg-blue-50 rounded-l-md border-r border-slate-100 transition-colors flex items-center gap-1"
+                      title="Répondre"
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 17 4 12 9 7"></polyline><path d="M20 18v-2a4 4 0 0 0-4-4H4"></path></svg>
+                      <span className="hidden sm:inline text-xs font-bold mr-1">Rép.</span>
+                    </a>
+                    <button onClick={() => handleDelete('messages', msg.id)} className="p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-r-md transition-colors" title="Supprimer">
+                      <Trash2 size={16} />
+                    </button>
+                  </div>
                 </div>
               </div>
               
