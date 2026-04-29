@@ -59,18 +59,28 @@ export default function Contact() {
         // For now, we only upload the text. Let's inform the user via UI or just handle text for this version.
       }
 
-      await addDoc(collection(db, collectionName), payload);
+      try {
+        await addDoc(collection(db, collectionName), payload);
+      } catch (err: any) {
+        console.error("Error saving to collection", err);
+        throw new Error(`Erreur lors de la sauvegarde: ${err.message}`);
+      }
       
       // Envoi de l'email via l'extension Firebase Trigger Email (si activée)
-      await addDoc(collection(db, 'mail'), {
-        to: 'infotechprosn@gmail.com',
-        message: {
-          subject: activeTab === 'contact' ? `Nouveau message de ${payload.name}` : `Nouvelle demande de devis de ${payload.name}`,
-          html: activeTab === 'contact' 
-            ? `<p>Nouveau message de <b>${payload.name}</b> (${payload.email})</p><p>Sujet: ${payload.subject}</p><p>Message: ${payload.message}</p>`
-            : `<p>Nouvelle demande de devis de <b>${payload.name}</b> (${payload.email})</p><p>Service: ${payload.serviceType}</p><p>Budget: ${payload.budgetRange}</p><p>Détails: ${payload.details}</p>`,
-        }
-      });
+      try {
+        await addDoc(collection(db, 'mail'), {
+          to: 'infotechprosn@gmail.com',
+          message: {
+            subject: activeTab === 'contact' ? `Nouveau message de ${payload.name}` : `Nouvelle demande de devis de ${payload.name}`,
+            html: activeTab === 'contact' 
+              ? `<p>Nouveau message de <b>${payload.name}</b> (${payload.email})</p><p>Sujet: ${payload.subject}</p><p>Message: ${payload.message}</p>`
+              : `<p>Nouvelle demande de devis de <b>${payload.name}</b> (${payload.email})</p><p>Service: ${payload.serviceType}</p><p>Budget: ${payload.budgetRange}</p><p>Détails: ${payload.details}</p>`,
+          }
+        });
+      } catch(err: any) {
+        console.error("Error saving mail", err);
+        // On ne bloque pas l'utilisateur si seul le mail échoue
+      }
 
       // Envoi d'une alerte email directement via FormSubmit sans backend
       try {

@@ -65,14 +65,14 @@ service cloud.firestore {
 
     match /quotes/{quoteId} {
       allow read: if isAdmin();
-      allow create: if isValidId(quoteId) && isValidQuote(incoming()) && incoming().status == 'new' && incoming().createdAt == request.time;
+      allow create: if isValidId(quoteId) && isValidQuote(incoming()) && incoming().status == 'new';
       allow update: if isAdmin() && isValidId(quoteId) && isValidQuote(incoming());
       allow delete: if isAdmin() && isValidId(quoteId);
     }
 
     match /messages/{messageId} {
       allow read: if isAdmin();
-      allow create: if isValidId(messageId) && isValidMessage(incoming()) && incoming().status == 'new' && incoming().createdAt == request.time;
+      allow create: if isValidId(messageId) && isValidMessage(incoming()) && incoming().status == 'new';
       allow update: if isAdmin() && isValidId(messageId) && isValidMessage(incoming());
       allow delete: if isAdmin() && isValidId(messageId);
     }
