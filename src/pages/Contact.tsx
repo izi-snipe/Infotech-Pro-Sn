@@ -61,7 +61,7 @@ export default function Contact() {
 
       await addDoc(collection(db, collectionName), payload);
       
-      // Envoi de l'email via l'extension Firebase Trigger Email
+      // Envoi de l'email via l'extension Firebase Trigger Email (si activée)
       await addDoc(collection(db, 'mail'), {
         to: 'infotechprosn@gmail.com',
         message: {
@@ -71,6 +71,29 @@ export default function Contact() {
             : `<p>Nouvelle demande de devis de <b>${payload.name}</b> (${payload.email})</p><p>Service: ${payload.serviceType}</p><p>Budget: ${payload.budgetRange}</p><p>Détails: ${payload.details}</p>`,
         }
       });
+
+      // Envoi d'une alerte email directement via FormSubmit sans backend
+      try {
+        await fetch("https://formsubmit.co/ajax/infotechprosn@gmail.com", {
+          method: "POST",
+          headers: { 
+            'Content-Type': 'application/json',
+            'Accept': 'application/json'
+          },
+          body: JSON.stringify({
+            _subject: activeTab === 'contact' ? `Nouvelle notification INFOTECH PRO SN : Message de ${payload.name}` : `Nouvelle notification INFOTECH PRO SN : Devis de ${payload.name}`,
+            Nom: payload.name,
+            Email: payload.email,
+            Sujet: payload.subject || 'Demande de devis',
+            Service: payload.serviceType || 'Non spécifié',
+            Budget: payload.budgetRange || 'Non spécifié',
+            Message: payload.message || payload.details || '',
+            _template: 'box'
+          })
+        });
+      } catch(err) {
+        console.error("Erreur avec FormSubmit:", err);
+      }
       
       setStatus('success');
       setStatusMessage("Merci ! Votre demande a bien été reçue.");
