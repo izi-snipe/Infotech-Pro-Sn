@@ -113,19 +113,19 @@ export default function Contact() {
   return (
     <main className="pt-24 pb-20">
       <SEO 
-        title="Contactez-nous | Infotech Pro Sn" 
-        description="Besoin d'un dépannage urgent, d'une installation réseau ou d'un site web ? Notre équipe est à votre écoute sur la Petite Côte."
+        title="Contactez-nous | Infotech Pro Sn | Mbour & Saly" 
+        description="Besoin d'un dépannage urgent, d'une installation réseau ou d'un site web à Mbour et Saly ? Notre équipe technique est à votre écoute sur la Petite Côte au Sénégal."
       />
       <div className="container">
         <div className="text-center mb-16">
           <p className="text-accent font-bold uppercase tracking-widest text-sm mb-4">Contact</p>
           <h1 className="text-4xl md:text-6xl font-bold text-navy mb-6">Parlons de votre projet</h1>
           <p className="text-lg text-muted max-w-2xl mx-auto leading-relaxed">
-            Besoin d'un dépannage urgent, d'une installation réseau ou d'un site web ? Notre équipe est à votre écoute.
+            Basée à <b>Mbour et Saly</b> sur la Petite Côte du Sénégal, notre équipe intervient rapidement pour vos besoins en informatique, réseau, et web.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-5 gap-12 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-5 gap-12 items-start mb-16">
           {/* Contact Info */}
           <div className="lg:col-span-2 space-y-8">
             <MotionDiv
@@ -141,7 +141,7 @@ export default function Contact() {
                   </div>
                   <div>
                     <p className="text-sm text-muted mb-1">Téléphone & WhatsApp</p>
-                    <p className="font-bold text-navy">+221 77 776 85 73</p>
+                    <a href="tel:+221777768573" className="font-bold text-navy hover:text-accent transition-colors text-lg">+221 77 776 85 73</a>
                   </div>
                 </div>
                 <div className="flex gap-4">
@@ -150,7 +150,7 @@ export default function Contact() {
                   </div>
                   <div>
                     <p className="text-sm text-muted mb-1">Email professionnel</p>
-                    <p className="font-bold text-navy">contact@infotechprosn.com</p>
+                    <a href="mailto:contact@infotechprosn.com" className="font-bold text-navy hover:text-accent transition-colors">contact@infotechprosn.com</a>
                   </div>
                 </div>
                 <div className="flex gap-4">
@@ -159,7 +159,7 @@ export default function Contact() {
                   </div>
                   <div>
                     <p className="text-sm text-muted mb-1">Localisation</p>
-                    <p className="font-bold text-navy">Mbour / Saly, Sénégal</p>
+                    <address className="font-bold text-navy not-italic">Mbour / Saly, Sénégal</address>
                   </div>
                 </div>
               </div>
@@ -168,9 +168,9 @@ export default function Contact() {
             <div className="glass-card hover:glass-card-hover bg-navy text-white overflow-hidden relative group">
               <div className="absolute inset-0 bg-accent/10 group-hover:bg-accent/20 transition-colors" />
               <div className="relative z-10">
-                <h4 className="font-bold mb-4">Intervention à domicile</h4>
+                <h4 className="font-bold mb-4">Intervention sur site</h4>
                 <p className="text-sm text-white/70 leading-relaxed">
-                  Nous couvrons Saly, Mbour, Ngaparou, Somone et la Petite Côte. Possibilité de déplacement sur Dakar pour les projets d'envergure.
+                  Nous couvrons <b>Saly, Mbour, Ngaparou, Somone</b> et toute la Petite Côte. Possibilité de déplacement sur Dakar pour les projets d'envergure ou d'urgence.
                 </p>
               </div>
             </div>
@@ -411,6 +411,41 @@ export default function Contact() {
             </MotionDiv>
           </div>
         </div>
+
+        {/* Localisation Map Section */}
+        <MotionDiv
+          initial={{ opacity: 0, y: 30 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+          transition={{ delay: 0.2 }}
+          className="mt-6 bg-white rounded-3xl p-3 md:p-5 shadow-xl border border-slate-100 relative overflow-hidden"
+        >
+          <div className="absolute top-8 left-8 z-10 hidden md:block">
+            <div className="bg-white/95 backdrop-blur shadow-lg p-5 rounded-2xl border border-slate-100">
+              <h4 className="font-bold text-navy flex items-center gap-2 mb-2">
+                <MapPin className="text-accent" size={20} />
+                Notre Zone d'Intervention
+              </h4>
+              <p className="text-sm text-slate-600 max-w-xs">
+                Nous sommes principalement actifs sur la zone de <b>Mbour</b> et <b>Saly Portudal</b> avec des interventions rapides garanties.
+              </p>
+            </div>
+          </div>
+          
+          <div className="w-full h-[400px] md:h-[500px] rounded-2xl overflow-hidden relative bg-slate-100">
+            <iframe 
+              src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d15456.969742460835!2d-17.02534571861756!3d14.430933758362627!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0xec172f3b60fb45b%3A0xe7a5c68ae7015560!2sSaly%20Portudal!5e0!3m2!1sfr!2ssn!4v1716301323382!5m2!1sfr!2ssn" 
+              width="100%" 
+              height="100%" 
+              style={{ border: 0 }} 
+              allowFullScreen 
+              loading="lazy" 
+              referrerPolicy="no-referrer-when-downgrade"
+              className="absolute inset-0 w-full h-full grayscale-[20%] contrast-125"
+              title="Plan d'accès Infotech Pro Sn à Saly, Mbour, Sénégal"
+            ></iframe>
+          </div>
+        </MotionDiv>
       </div>
     </main>
   );

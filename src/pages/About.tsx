@@ -173,10 +173,10 @@ export default function About() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {[
-              { name: "Starlink", role: "Connectivité Satellite", desc: "Installation d'équipements pour internet haut débit dans les zones reculées." },
-              { name: "Hikvision", role: "Vidéosurveillance", desc: "Fourniture de caméras et de systèmes de sécurité de haute technologie." },
-              { name: "Ubiquiti", role: "Réseaux & Wi-Fi", desc: "Matériel réseau professionnel pour une couverture Wi-Fi optimale." },
-              { name: "Odoo", role: "Logiciels de Gestion", desc: "Déploiement d'ERP complets pour la gestion de votre activité commerciale." }
+              { name: "Starlink", logo: "https://upload.wikimedia.org/wikipedia/commons/a/a8/Starlink_Logo.svg", role: "Connectivité Satellite", desc: "Installation d'équipements pour internet haut débit dans les zones reculées." },
+              { name: "Hikvision", logo: "https://upload.wikimedia.org/wikipedia/commons/a/ad/Hikvision_logo.svg", role: "Vidéosurveillance", desc: "Fourniture de caméras et de systèmes de sécurité de haute technologie." },
+              { name: "Ubiquiti", logo: "https://upload.wikimedia.org/wikipedia/commons/4/4d/Ubiquiti_Logo_2023.svg", role: "Réseaux & Wi-Fi", desc: "Matériel réseau professionnel pour une couverture Wi-Fi optimale." },
+              { name: "Odoo", logo: "https://upload.wikimedia.org/wikipedia/commons/4/4d/Odoo_logo_rgb.svg", role: "Logiciels de Gestion", desc: "Déploiement d'ERP complets pour la gestion de votre activité commerciale." }
             ].map((partner, i) => (
               <MotionDiv
                 key={i}
@@ -184,11 +184,10 @@ export default function About() {
                 whileInView={{ opacity: 1, scale: 1 }}
                 viewport={{ once: true }}
                 transition={{ duration: 0.5, delay: i * 0.1 }}
-                className="glass-card flex flex-col justify-between items-center text-center p-8 border hover:border-accent/30 transition-colors"
+                className="glass-card flex flex-col justify-between items-center text-center p-8 border hover:border-accent/30 transition-all group"
               >
-                <div className="h-16 flex items-center justify-center mb-6 w-full bg-slate-50/50 rounded-xl border border-slate-100">
-                  {/* Placeholder for actual logos, using stylized text for now */}
-                  <span className="text-2xl font-black text-navy/40 uppercase tracking-widest">{partner.name}</span>
+                <div className="h-20 flex items-center justify-center mb-6 w-full bg-white rounded-xl border border-slate-100 p-4 shadow-sm group-hover:shadow transition-shadow">
+                  <img src={partner.logo} alt={`Logo ${partner.name}`} className="max-h-full max-w-full object-contain grayscale opacity-60 group-hover:grayscale-0 group-hover:opacity-100 transition-all duration-300" />
                 </div>
                 <div>
                   <h4 className="font-bold text-navy mb-2">{partner.name}</h4>
