@@ -28,36 +28,32 @@ service cloud.firestore {
 
     function isValidQuote(data) {
       return data.keys().hasAll(['name', 'email', 'serviceType', 'budgetRange', 'details', 'createdAt', 'status']) &&
-             data.keys().size() == 7 &&
-             data.name is string && data.name.size() > 0 && data.name.size() <= 200 &&
-             data.email is string && data.email.size() > 0 && data.email.size() <= 200 &&
-             data.serviceType is string && data.serviceType.size() <= 100 &&
-             data.budgetRange is string && data.budgetRange.size() <= 100 &&
-             data.details is string && data.details.size() <= 5000 &&
+             data.name is string &&
+             data.email is string &&
+             data.serviceType is string &&
+             data.budgetRange is string &&
+             data.details is string &&
              data.createdAt is timestamp &&
              data.status in ['new', 'reviewed', 'contacted', 'closed'];
     }
 
     function isValidMessage(data) {
       return data.keys().hasAll(['name', 'email', 'subject', 'message', 'createdAt', 'status']) &&
-             data.keys().size() == 6 &&
-             data.name is string && data.name.size() > 0 && data.name.size() <= 200 &&
-             data.email is string && data.email.size() > 0 && data.email.size() <= 200 &&
-             data.subject is string && data.subject.size() <= 200 &&
-             data.message is string && data.message.size() <= 5000 &&
+             data.name is string &&
+             data.email is string &&
+             data.subject is string &&
+             data.message is string &&
              data.createdAt is timestamp &&
              data.status in ['new', 'reviewed', 'contacted', 'closed'];
     }
 
     function isValidMail(data) {
       return data.keys().hasAll(['to', 'message']) &&
-             data.keys().size() == 2 &&
              data.to == 'infotechprosn@gmail.com' &&
              data.message is map &&
              data.message.keys().hasAll(['subject', 'html']) &&
-             data.message.keys().size() == 2 &&
-             data.message.subject is string && data.message.subject.size() > 0 && data.message.subject.size() <= 200 &&
-             data.message.html is string && data.message.html.size() > 0 && data.message.html.size() <= 10000;
+             data.message.subject is string &&
+             data.message.html is string;
     }
 
     match /pages/{pageId} {

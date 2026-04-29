@@ -112,8 +112,9 @@ export default function Contact() {
     } catch (error) {
       console.error(error);
       setStatus('error');
-      setStatusMessage("Erreur lors de l'envoi. Veuillez réessayer plus tard.");
-      setTimeout(() => setStatus('idle'), 5000);
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      setStatusMessage("Erreur lors de l'envoi : " + errorMessage);
+      setTimeout(() => setStatus('idle'), 10000);
     }
   };
 
