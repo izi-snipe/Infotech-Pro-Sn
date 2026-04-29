@@ -20,7 +20,7 @@ const DEFAULT_CONTENT = {
   webTitle: "Développement Web",
   webDesc: "Applications sur mesure et sites vitrines optimisés SEO.",
   urgentText: "Disponible 24h/7 pour interventions à domicile",
-  urgentPhone: "+221 77 776 85 73"
+  urgentPhone: "+221 76 695 27 67"
 };
 
 export default function Home() {

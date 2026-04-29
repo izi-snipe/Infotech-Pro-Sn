@@ -1,7 +1,7 @@
 import React from 'react';
 
 export default function WhatsAppButton() {
-  const phone = '221777768573';
+  const phone = '221766952767';
   const message = encodeURIComponent("Bonjour Infotech Pro Sn, j'ai besoin d'une assistance.");
   const whatsappUrl = `https://wa.me/${phone}?text=${message}`;
 

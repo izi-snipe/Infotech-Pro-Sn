@@ -91,7 +91,7 @@ export default function Logo({ className, svgClassName, showText = true }: LogoP
       {showText && (
         <div className="flex flex-col">
           <h1 className="text-base md:text-lg font-bold leading-none text-navy">Infotech Pro Sn</h1>
-          <p className="hidden sm:block text-[10px] uppercase tracking-widest font-semibold text-slate-500 mt-1">Saly &amp; Mbour &bull; S&eacute;n&eacute;gal</p>
+          <p className="hidden sm:block text-[10px] uppercase tracking-widest font-semibold text-slate-500 mt-1">Assistance Informatique</p>
         </div>
       )}
     </div>

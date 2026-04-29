@@ -141,7 +141,7 @@ export default function Contact() {
                   </div>
                   <div>
                     <p className="text-sm text-muted mb-1">Téléphone & WhatsApp</p>
-                    <a href="tel:+221777768573" className="font-bold text-navy hover:text-accent transition-colors text-lg">+221 77 776 85 73</a>
+                    <a href="tel:+221766952767" className="font-bold text-navy hover:text-accent transition-colors text-lg">+221 76 695 27 67</a>
                   </div>
                 </div>
                 <div className="flex gap-4">
@@ -150,7 +150,7 @@ export default function Contact() {
                   </div>
                   <div>
                     <p className="text-sm text-muted mb-1">Email professionnel</p>
-                    <a href="mailto:contact@infotechprosn.com" className="font-bold text-navy hover:text-accent transition-colors">contact@infotechprosn.com</a>
+                    <a href="mailto:infotechprosn@gmail.com" className="font-bold text-navy hover:text-accent transition-colors">infotechprosn@gmail.com</a>
                   </div>
                 </div>
                 <div className="flex gap-4">

@@ -23,7 +23,7 @@ const PAGES_CONFIG: Record<string, { title: string, defaultContent: Record<strin
       webTitle: "Développement Web",
       webDesc: "Applications sur mesure et sites vitrines optimisés SEO.",
       urgentText: "Disponible 24h/7 pour interventions à domicile",
-      urgentPhone: "+221 77 776 85 73"
+      urgentPhone: "+221 76 695 27 67"
     }
   },
   'about': {
@@ -126,10 +126,12 @@ export default function Admin() {
 
   const handleLogin = async () => {
     try {
+      setError('');
       const provider = new GoogleAuthProvider();
       await signInWithPopup(auth, provider);
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
+      setError(`Erreur de connexion : ${err.message}. Avez-vous autorisé ce nom de domaine dans Firebase Authentication ?`);
     }
   };
 
@@ -182,6 +184,13 @@ export default function Admin() {
         <div className="bg-white p-10 rounded-2xl shadow-lg max-w-md w-full text-center">
           <h1 className="text-2xl font-bold text-navy mb-4">Espace Admin</h1>
           <p className="text-slate-500 mb-8">Connectez-vous avec votre compte administrateur pour accéder à la gestion des requêtes.</p>
+          
+          {error && (
+            <div className="bg-red-50 text-red-600 p-4 rounded-xl mb-6 border border-red-100 text-sm break-words">
+              {error}
+            </div>
+          )}
+
           <button 
             onClick={handleLogin}
             className="w-full bg-accent hover:bg-accent/90 text-white font-bold py-3 px-6 rounded-xl transition-all flex justify-center items-center gap-2"
