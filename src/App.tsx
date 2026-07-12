@@ -14,7 +14,6 @@ const About = lazy(() => import('./pages/About'));
 const Streaming = lazy(() => import('./pages/Streaming'));
 const Contact = lazy(() => import('./pages/Contact'));
 const Admin = lazy(() => import('./pages/Admin'));
-const Project = lazy(() => import('./pages/Project'));
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -47,7 +46,6 @@ export default function App() {
               <Route path="/streaming" element={<Streaming />} />
               <Route path="/contact" element={<Contact />} />
               <Route path="/admin" element={<Admin />} />
-              <Route path="/projet" element={<Project />} />
             </Routes>
           </Suspense>
         </Layout>

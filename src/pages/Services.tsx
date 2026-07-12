@@ -5,6 +5,7 @@ import FAQ from '../components/FAQ';
 import { usePageContent } from '../hooks/usePageContent';
 import SEO from '../components/SEO';
 import OptimizedImage from '../components/OptimizedImage';
+import QuoteSimulator from '../components/QuoteSimulator';
 
 const MotionDiv = motion.div;
 
@@ -62,6 +63,16 @@ const detailedServices = [
       "Vente de produits informatiques et accessoires",
       "Conseils d'achat selon vos besoins"
     ]
+  },
+  {
+    title: "Téléphonie IP (IPBX & PABX)",
+    image: "https://images.unsplash.com/photo-1512428559087-560fa5ceab42?auto=format&fit=crop&w=1200&q=80",
+    items: [
+      "Installation de standards téléphoniques IPBX et PABX",
+      "Configuration de la téléphonie sur IP (VoIP)",
+      "Câblage téléphonique et interconnexion de sites",
+      "Maintenance et gestion de parc téléphonique"
+    ]
   }
 ];
 
@@ -73,7 +84,7 @@ export default function Services() {
       <SEO 
         title="Solutions Informatiques & Installations - Starlink, Réseaux, Logiciels | Infotech Pro Sn" 
         description="Expert en installation de kit Starlink, vidéosurveillance CCTV, systèmes réseaux complets et développement de logiciels sur mesure à Saly au Sénégal."
-        keywords="assistance informatique, logiciels de gestion, Starlink, CCTV, vidéosurveillance, réseau, développement web, informatique, Saly, Sénégal, installation"
+        keywords="téléphonie IP, IPBX, PABX, assistance informatique, logiciels de gestion, Starlink, CCTV, vidéosurveillance, réseau, développement web, informatique, Saly, Sénégal, installation"
         schema={JSON.stringify({
           "@context": "https://schema.org",
           "@type": "ItemList",
@@ -136,8 +147,9 @@ export default function Services() {
               initial={{ opacity: 0, y: 30 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
+              whileHover={{ y: -10, scale: 1.02 }}
               transition={{ duration: 0.6, delay: i * 0.1 }}
-              className="glass-card hover:glass-card-hover text-center"
+              className="glass-card hover:glass-card-hover text-center cursor-pointer shadow-sm hover:shadow-xl transition-shadow"
             >
               <div className="text-5xl mb-6">{service.icon}</div>
               <h3 className="text-lg font-bold text-navy mb-3">{service.title}</h3>
@@ -158,7 +170,9 @@ export default function Services() {
                 initial={{ opacity: 0, scale: 0.95 }}
                 whileInView={{ opacity: 1, scale: 1 }}
                 viewport={{ once: true }}
-                className="group glass-card hover:glass-card-hover !p-0 overflow-hidden flex flex-col md:flex-row"
+                whileHover={{ y: -8, scale: 1.01 }}
+                transition={{ duration: 0.5 }}
+                className="group glass-card hover:glass-card-hover !p-0 overflow-hidden flex flex-col md:flex-row cursor-pointer shadow-sm hover:shadow-xl transition-shadow"
               >
                 <div className="md:w-1/3 h-48 md:h-full relative overflow-hidden">
                   <OptimizedImage 
@@ -182,6 +196,11 @@ export default function Services() {
               </MotionDiv>
             ))}
           </div>
+        </div>
+
+        {/* Quote Simulator Section */}
+        <div className="mb-32">
+          <QuoteSimulator />
         </div>
 
         {/* FAQ Section */}

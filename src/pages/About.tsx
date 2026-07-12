@@ -192,6 +192,9 @@ export default function About() {
               { name: "Starlink", logo: "https://upload.wikimedia.org/wikipedia/commons/a/a8/Starlink_Logo.svg", role: "Connectivité Satellite", desc: "Installation d'équipements pour internet haut débit dans les zones reculées." },
               { name: "Hikvision", logo: "https://upload.wikimedia.org/wikipedia/commons/a/ad/Hikvision_logo.svg", role: "Vidéosurveillance", desc: "Fourniture de caméras et de systèmes de sécurité de haute technologie." },
               { name: "Ubiquiti", logo: "https://upload.wikimedia.org/wikipedia/commons/4/4d/Ubiquiti_Logo_2023.svg", role: "Réseaux & Wi-Fi", desc: "Matériel réseau professionnel pour une couverture Wi-Fi optimale." },
+              { name: "Cisco", logo: "https://upload.wikimedia.org/wikipedia/commons/0/08/Cisco_logo_blue_2016.svg", role: "Équipements Réseaux", desc: "Solutions réseaux, routeurs et commutateurs haute performance." },
+              { name: "Yeastar", logo: "https://placehold.co/400x150/ffffff/1e293b.png?text=Yeastar&font=montserrat", role: "Téléphonie IP (IPBX)", desc: "Systèmes de communications unifiées et standards téléphoniques VoIP." },
+              { name: "Grandstream", logo: "https://placehold.co/400x150/ffffff/1e293b.png?text=Grandstream&font=montserrat", role: "Communications VoIP", desc: "Téléphones IP, passerelles et solutions de visioconférence." },
               { name: "Odoo", logo: "https://upload.wikimedia.org/wikipedia/commons/4/4d/Odoo_logo_rgb.svg", role: "Logiciels de Gestion", desc: "Déploiement d'ERP complets pour la gestion de votre activité commerciale." }
             ].map((partner, i) => (
               <MotionDiv
@@ -223,34 +226,65 @@ export default function About() {
             <div className="h-px bg-slate-200 flex-grow" />
           </div>
 
-          <MotionDiv 
-            initial={{ opacity: 0, y: 30 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            className="glass-card bg-navy/5 border-none p-0 overflow-hidden group flex flex-col md:flex-row shadow-sm hover:shadow-xl transition-all duration-500"
-          >
-            <div className="md:w-2/5 md:bg-white flex items-center justify-center p-12 border-b md:border-b-0 md:border-r border-slate-100/50">
-              <OptimizedImage 
-                src="https://upload.wikimedia.org/wikipedia/commons/thumb/c/cd/GITEX_logo.svg/512px-GITEX_logo.svg.png" 
-                alt="GITEX Africa Logo" 
-                className="max-w-[200px] w-full object-contain drop-shadow-sm group-hover:scale-105 transition-transform duration-500" 
-              />
-            </div>
-            <div className="p-10 md:p-12 flex-1 flex flex-col justify-center">
-              <div className="inline-flex items-center gap-2 px-3 py-1 bg-accent/10 text-accent text-xs font-bold rounded-full mb-4 w-fit">
-                <Globe size={14} />
-                <span>Présence Internationale</span>
+          <div className="flex flex-col gap-8">
+            <MotionDiv 
+              initial={{ opacity: 0, y: 30 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              className="glass-card bg-navy/5 border-none p-0 overflow-hidden group flex flex-col md:flex-row shadow-sm hover:shadow-xl transition-all duration-500"
+            >
+              <div className="md:w-2/5 md:bg-white flex items-center justify-center p-12 border-b md:border-b-0 md:border-r border-slate-100/50">
+                <OptimizedImage 
+                  src="https://upload.wikimedia.org/wikipedia/commons/thumb/c/cd/GITEX_logo.svg/512px-GITEX_logo.svg.png" 
+                  alt="GITEX Africa Logo" 
+                  className="max-w-[200px] w-full object-contain drop-shadow-sm group-hover:scale-105 transition-transform duration-500" 
+                />
               </div>
-              <h3 className="text-2xl md:text-3xl font-bold text-navy mb-4">GITEX Africa</h3>
-              <p className="text-muted leading-relaxed font-medium mb-6">
-                Infotech Pro Sn est fière de participer aux événements majeurs de l'innovation technologique en Afrique. Le GITEX Africa nous permet de découvrir les dernières avancées du secteur et de nouer des partenariats stratégiques pour vous offrir les solutions de demain.
-              </p>
-              <div className="flex items-center gap-3 text-sm font-bold text-navy">
-                <CheckCircle size={18} className="text-accent" />
-                <span>Veille technologique & Innovation continue</span>
+              <div className="p-10 md:p-12 flex-1 flex flex-col justify-center">
+                <div className="inline-flex items-center gap-2 px-3 py-1 bg-accent/10 text-accent text-xs font-bold rounded-full mb-4 w-fit">
+                  <Globe size={14} />
+                  <span>Présence Internationale</span>
+                </div>
+                <h3 className="text-2xl md:text-3xl font-bold text-navy mb-4">GITEX Africa</h3>
+                <p className="text-muted leading-relaxed font-medium mb-6">
+                  Infotech Pro Sn est fière de participer aux événements majeurs de l'innovation technologique en Afrique. Le GITEX Africa nous permet de découvrir les dernières avancées du secteur et de nouer des partenariats stratégiques pour vous offrir les solutions de demain.
+                </p>
+                <div className="flex items-center gap-3 text-sm font-bold text-navy">
+                  <CheckCircle size={18} className="text-accent" />
+                  <span>Veille technologique & Innovation continue</span>
+                </div>
               </div>
-            </div>
-          </MotionDiv>
+            </MotionDiv>
+
+            <MotionDiv 
+              initial={{ opacity: 0, y: 30 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              className="glass-card bg-navy/5 border-none p-0 overflow-hidden group flex flex-col md:flex-row shadow-sm hover:shadow-xl transition-all duration-500"
+            >
+              <div className="md:w-2/5 md:bg-white flex items-center justify-center p-12 border-b md:border-b-0 md:border-r border-slate-100/50">
+                <OptimizedImage 
+                  src="https://upload.wikimedia.org/wikipedia/commons/4/4d/Odoo_logo_rgb.svg" 
+                  alt="Odoo Show Logo" 
+                  className="max-w-[200px] w-full object-contain drop-shadow-sm group-hover:scale-105 transition-transform duration-500" 
+                />
+              </div>
+              <div className="p-10 md:p-12 flex-1 flex flex-col justify-center">
+                <div className="inline-flex items-center gap-2 px-3 py-1 bg-accent/10 text-accent text-xs font-bold rounded-full mb-4 w-fit">
+                  <Globe size={14} />
+                  <span>Partenariat ERP</span>
+                </div>
+                <h3 className="text-2xl md:text-3xl font-bold text-navy mb-4">Odoo Show</h3>
+                <p className="text-muted leading-relaxed font-medium mb-6">
+                  Notre participation active à l'Odoo Show réaffirme notre expertise dans l'intégration de solutions de gestion d'entreprise. Cet événement est l'occasion d'échanger sur les meilleures pratiques et de certifier nos compétences sur la plateforme Odoo.
+                </p>
+                <div className="flex items-center gap-3 text-sm font-bold text-navy">
+                  <CheckCircle size={18} className="text-accent" />
+                  <span>Expertise certifiée & Solutions de gestion intégrées</span>
+                </div>
+              </div>
+            </MotionDiv>
+          </div>
         </div>
 
         {/* Team / Why us CTA */}
