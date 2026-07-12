@@ -29,8 +29,46 @@ export default function Home() {
   return (
     <main className="pb-20 pt-10">
       <SEO 
-        title="Accueil | Infotech Pro Sn" 
-        description="Partenaire technique privilégié sur la Petite Côte pour vos installations Starlink, vidéosurveillance, logiciels de gestion et développements Web."
+        title="Installation Starlink, Vidéosurveillance & Dev Web - Saly, Sénégal | Infotech Pro Sn" 
+        description="Infotech Pro Sn est votre partenaire informatique à Saly Portudal, sur la Petite Côte (Sénégal). Installations Starlink, caméras, réseaux et développement web."
+        keywords="informatique, assistance informatique, Starlink, CCTV, caméras de sécurité, vidéosurveillance, réseau Wi-Fi, développement web, logiciels de gestion, Saly, Sénégal"
+        schema={JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "LocalBusiness",
+          "name": "Infotech Pro Sn",
+          "image": "https://infotechpro.sn/logo.png",
+          "@id": "https://infotechpro.sn",
+          "url": "https://infotechpro.sn",
+          "telephone": "+221766952767",
+          "email": "infotechprosn@gmail.com",
+          "address": {
+            "@type": "PostalAddress",
+            "streetAddress": "Quartier Saly",
+            "addressLocality": "Saly Portudal",
+            "addressRegion": "Thiès",
+            "addressCountry": "SN"
+          },
+          "geo": {
+            "@type": "GeoCoordinates",
+            "latitude": 14.4449,
+            "longitude": -17.0252
+          },
+          "openingHoursSpecification": {
+            "@type": "OpeningHoursSpecification",
+            "dayOfWeek": [
+              "Monday",
+              "Tuesday",
+              "Wednesday",
+              "Thursday",
+              "Friday",
+              "Saturday",
+              "Sunday"
+            ],
+            "opens": "00:00",
+            "closes": "23:59"
+          },
+          "description": "Expert informatique à Saly Portudal : Starlink, Videsurveillance, Développement Web et Réseau."
+        })}
       />
       {/* Bento Grid Content */}
       <section className="container">

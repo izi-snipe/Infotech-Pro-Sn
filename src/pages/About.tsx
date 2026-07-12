@@ -4,6 +4,7 @@ import { Target, Lightbulb, Users, Award, Shield, Settings, CheckCircle, ArrowRi
 import { Link } from 'react-router-dom';
 import { usePageContent } from '../hooks/usePageContent';
 import SEO from '../components/SEO';
+import OptimizedImage from '../components/OptimizedImage';
 
 const MotionDiv = motion.div;
 
@@ -31,8 +32,23 @@ export default function About() {
   return (
     <main className="pt-24 pb-20 relative overflow-hidden">
       <SEO 
-        title="À Propos | Infotech Pro Sn" 
-        description="Infotech Pro Sn est née de la volonté d'offrir un support technique de haut niveau à Saly et Mbour."
+        title="À Propos - Agence Informatique Saly, Sénégal | Infotech Pro Sn" 
+        description="Infotech Pro Sn est née de la volonté d'offrir un support technique de haut niveau à Saly et Mbour : Starlink, CCTV, Réseau et Développement sur mesure."
+        keywords="à propos, Infotech Pro Sn, Saly, Mbour, Sénégal, informatique, Starlink, vidéosurveillance, réseau"
+        schema={JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "AboutPage",
+          "name": "À Propos de Infotech Pro Sn",
+          "description": "L'expertise informatique de proximité au Sénégal sur la Petite Côte.",
+          "mainEntity": {
+            "@type": "Organization",
+            "name": "Infotech Pro Sn",
+            "url": "https://infotechpro.sn",
+            "logo": "https://infotechpro.sn/logo.png",
+            "foundingLocation": "Saly Portudal, Sénégal",
+            "description": "Prestataire de services informatiques et télécoms"
+          }
+        })}
       />
       {/* Background Decor */}
       <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-accent/5 rounded-full blur-[120px] -z-10" />
@@ -187,7 +203,7 @@ export default function About() {
                 className="glass-card flex flex-col justify-between items-center text-center p-8 border hover:border-accent/30 transition-all group"
               >
                 <div className="h-20 flex items-center justify-center mb-6 w-full bg-white rounded-xl border border-slate-100 p-4 shadow-sm group-hover:shadow transition-shadow">
-                  <img src={partner.logo} alt={`Logo ${partner.name}`} className="max-h-full max-w-full object-contain grayscale opacity-60 group-hover:grayscale-0 group-hover:opacity-100 transition-all duration-300" />
+                  <OptimizedImage src={partner.logo} alt={`Logo ${partner.name}`} className="max-h-full max-w-full object-contain grayscale opacity-60 group-hover:grayscale-0 group-hover:opacity-100 transition-all duration-300" />
                 </div>
                 <div>
                   <h4 className="font-bold text-navy mb-2">{partner.name}</h4>
@@ -197,6 +213,44 @@ export default function About() {
               </MotionDiv>
             ))}
           </div>
+        </div>
+
+        {/* Events Section */}
+        <div className="mb-32">
+          <div className="flex items-center gap-4 mb-16">
+            <div className="h-px bg-slate-200 flex-grow" />
+            <h2 className="text-3xl font-bold text-navy shrink-0">Événements & Salons</h2>
+            <div className="h-px bg-slate-200 flex-grow" />
+          </div>
+
+          <MotionDiv 
+            initial={{ opacity: 0, y: 30 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            className="glass-card bg-navy/5 border-none p-0 overflow-hidden group flex flex-col md:flex-row shadow-sm hover:shadow-xl transition-all duration-500"
+          >
+            <div className="md:w-2/5 md:bg-white flex items-center justify-center p-12 border-b md:border-b-0 md:border-r border-slate-100/50">
+              <OptimizedImage 
+                src="https://upload.wikimedia.org/wikipedia/commons/thumb/c/cd/GITEX_logo.svg/512px-GITEX_logo.svg.png" 
+                alt="GITEX Africa Logo" 
+                className="max-w-[200px] w-full object-contain drop-shadow-sm group-hover:scale-105 transition-transform duration-500" 
+              />
+            </div>
+            <div className="p-10 md:p-12 flex-1 flex flex-col justify-center">
+              <div className="inline-flex items-center gap-2 px-3 py-1 bg-accent/10 text-accent text-xs font-bold rounded-full mb-4 w-fit">
+                <Globe size={14} />
+                <span>Présence Internationale</span>
+              </div>
+              <h3 className="text-2xl md:text-3xl font-bold text-navy mb-4">GITEX Africa</h3>
+              <p className="text-muted leading-relaxed font-medium mb-6">
+                Infotech Pro Sn est fière de participer aux événements majeurs de l'innovation technologique en Afrique. Le GITEX Africa nous permet de découvrir les dernières avancées du secteur et de nouer des partenariats stratégiques pour vous offrir les solutions de demain.
+              </p>
+              <div className="flex items-center gap-3 text-sm font-bold text-navy">
+                <CheckCircle size={18} className="text-accent" />
+                <span>Veille technologique & Innovation continue</span>
+              </div>
+            </div>
+          </MotionDiv>
         </div>
 
         {/* Team / Why us CTA */}

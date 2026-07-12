@@ -32,6 +32,7 @@ export default function Header() {
     { name: 'Services', path: '/services' },
     { name: 'Qui nous sommes', path: '/about' },
     { name: 'Streaming', path: '/streaming' },
+    { name: 'Mon Projet', path: '/projet' },
     { name: 'Contact', path: '/contact' },
   ];
 

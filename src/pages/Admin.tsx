@@ -7,6 +7,8 @@ import { fr } from 'date-fns/locale';
 import { Clock, CheckCircle, Phone, XCircle, Trash2, Mail, Briefcase, FileText, Layers, Save, Edit3 } from 'lucide-react';
 import SEO from '../components/SEO';
 
+import QuoteDiscussion from '../components/QuoteDiscussion';
+
 const PAGES_CONFIG: Record<string, { title: string, defaultContent: Record<string, string> }> = {
   'home': {
     title: 'Accueil',
@@ -423,6 +425,8 @@ export default function Admin() {
                   "{quote.details}"
                 </p>
               </div>
+
+              <QuoteDiscussion quoteId={quote.id} currentUserEmail={user.email || ''} isAdmin={true} />
             </div>
           ))}
 

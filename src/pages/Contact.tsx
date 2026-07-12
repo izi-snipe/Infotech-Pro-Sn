@@ -5,6 +5,7 @@ import { Mail, Phone, MapPin, Send, CheckCircle, FileText, MessageSquare, Paperc
 import { db } from '../lib/firebase';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import SEO from '../components/SEO';
+import toast from 'react-hot-toast';
 
 const MotionDiv = motion.div;
 
@@ -106,7 +107,7 @@ export default function Contact() {
       }
       
       setStatus('success');
-      setStatusMessage("Merci ! Votre demande a bien été reçue.");
+      toast.success("Merci ! Votre demande a bien été reçue.");
       
       if (activeTab === 'contact' && formRef.current) formRef.current.reset();
       if (activeTab === 'devis' && devisFormRef.current) {
@@ -116,14 +117,13 @@ export default function Contact() {
       
       setTimeout(() => {
         setStatus('idle');
-        setStatusMessage("Nous vous répondrons dans les plus brefs délais.");
       }, 5000);
       
     } catch (error) {
       console.error(error);
       setStatus('error');
       const errorMessage = error instanceof Error ? error.message : String(error);
-      setStatusMessage("Erreur lors de l'envoi : " + errorMessage);
+      toast.error("Erreur lors de l'envoi : " + errorMessage);
       setTimeout(() => setStatus('idle'), 10000);
     }
   };
@@ -147,8 +147,35 @@ export default function Contact() {
   return (
     <main className="pt-24 pb-20">
       <SEO 
-        title="Contactez-nous | Infotech Pro Sn | Mbour & Saly" 
-        description="Besoin d'un dépannage urgent, d'une installation réseau ou d'un site web à Mbour et Saly ? Notre équipe technique est à votre écoute sur la Petite Côte au Sénégal."
+        title="Contact & Localisation - Informatique Saly, Thiès, Mbour | Infotech Pro Sn" 
+        description="Contactez Infotech Pro Sn pour un dépannage informatique, une installation Starlink ou un devis web à Saly, Mbour, Somone, Ngaparou et sur toute la Petite Côte."
+        keywords="contact, devis informatique, Saly, Mbour, dépannage informatique, installation Starlink, Sénégal"
+        schema={JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "ContactPage",
+          "name": "Contact Infotech Pro Sn",
+          "description": "Formulaire de contact et demande de devis informatique sur la Petite Côte (Sénégal).",
+          "mainEntity": {
+            "@type": "LocalBusiness",
+            "name": "Infotech Pro Sn",
+            "telephone": "+221766952767",
+            "email": "infotechprosn@gmail.com",
+            "address": {
+              "@type": "PostalAddress",
+              "streetAddress": "Quartier Saly",
+              "addressLocality": "Saly Portudal",
+              "addressRegion": "Thiès",
+              "addressCountry": "SN"
+            },
+            "contactPoint": {
+              "@type": "ContactPoint",
+              "contactType": "customer service",
+              "telephone": "+221766952767",
+              "email": "infotechprosn@gmail.com",
+              "availableLanguage": "French"
+            }
+          }
+        })}
       />
       <div className="container">
         <div className="text-center mb-16">
@@ -177,6 +204,26 @@ export default function Contact() {
                     <p className="text-sm text-muted mb-1">Téléphone & WhatsApp</p>
                     <a href="tel:+221766952767" className="font-bold text-navy hover:text-accent transition-colors text-lg">+221 76 695 27 67</a>
                   </div>
+                </div>
+                <div className="flex gap-3 pt-2">
+                  <a 
+                    href="tel:+221766952767" 
+                    className="flex-1 flex items-center justify-center gap-2 py-3 bg-navy text-white rounded-xl font-bold hover:bg-navy/90 transition-all active:scale-95 shadow-lg shadow-navy/20"
+                  >
+                    <Phone size={18} />
+                    Appeler
+                  </a>
+                  <a 
+                    href="https://wa.me/221766952767?text=Bonjour%20Infotech%20Pro%20Sn%2C%20j'ai%20besoin%20d'une%20assistance." 
+                    target="_blank" 
+                    rel="noopener noreferrer"
+                    className="flex-1 flex items-center justify-center gap-2 py-3 bg-[#25D366] text-white rounded-xl font-bold hover:bg-[#20b958] transition-all active:scale-95 shadow-lg shadow-green-500/20"
+                  >
+                    <svg viewBox="0 0 32 32" className="w-5 h-5 fill-current">
+                      <path d="M16.05 2.05c-7.7 0-13.9 6.2-13.9 13.9 0 2.46.64 4.86 1.85 6.98L2 29.95l7.18-1.88c2.05 1.1 4.38 1.68 6.82 1.68 7.68 0 13.9-6.2 13.9-13.9S23.75 2.05 16.05 2.05zm0 25.53c-2.07 0-4.1-.55-5.88-1.6l-.42-.25-4.37 1.15 1.17-4.26-.28-.44c-1.15-1.83-1.75-3.95-1.75-6.13 0-6.35 5.17-11.52 11.53-11.52s11.52 5.17 11.52 11.52-5.17 11.52-11.52 11.52zm6.32-8.6c-.35-.17-2.05-1.02-2.37-1.13-.32-.12-.55-.17-.78.18-.23.35-.9 1.13-1.1 1.37-.2.23-.4.27-.75.1-2.13-.97-3.63-2.18-5.07-4.67-.18-.32.02-.48.18-.67.15-.17.35-.4.53-.6.17-.2.23-.35.35-.58.12-.23.05-.44-.03-.62-.1-.17-.78-1.88-1.07-2.57-.28-.68-.57-.58-.78-.58h-.67c-.23 0-.62.08-.95.45-.32.35-1.25 1.22-1.25 2.97s1.28 3.45 1.45 3.68c.18.23 2.5 3.82 6.07 5.37 2.45 1.07 3.42 1.15 4.57 1.05 1.3-.12 2.05-.83 2.33-1.65.28-.82.28-1.52.2-1.67-.1-.13-.35-.22-.7-.4z"/>
+                    </svg>
+                    WhatsApp
+                  </a>
                 </div>
                 <div className="flex gap-4">
                   <div className="w-12 h-12 rounded-xl bg-accent/10 flex items-center justify-center text-accent shrink-0">
@@ -359,6 +406,8 @@ export default function Contact() {
                           <option value="CCTV">Vidéosurveillance & Sécurité</option>
                           <option value="Web">Développement Web / E-commerce</option>
                           <option value="Reseau">Installation Réseau (Wi-Fi, Câblage)</option>
+                          <option value="Gitex">Gitex</option>
+                          <option value="Autres">Autres services IT</option>
                           <option value="Autre">Autre projet technologique</option>
                         </select>
                         <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" size={20} />

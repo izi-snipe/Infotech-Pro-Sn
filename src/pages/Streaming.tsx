@@ -4,6 +4,7 @@ import { Video, Camera, Film, Cast, MonitorPlay, Presentation, Mic, Users, Arrow
 import { Link } from 'react-router-dom';
 import { usePageContent } from '../hooks/usePageContent';
 import SEO from '../components/SEO';
+import OptimizedImage from '../components/OptimizedImage';
 
 const MotionDiv = motion.div;
 
@@ -21,8 +22,24 @@ export default function Streaming() {
   return (
     <main className="pt-24 pb-20">
       <SEO 
-        title="Streaming & Événementiel | Infotech Pro Sn" 
-        description="Nos solutions professionnelles sur-mesure pour la couverture de vos événements. Captation, live streaming, montage vidéo et visioconférence."
+        title="Streaming Live & Événementiel - Dakar, Saly, Mbour | Infotech Pro Sn" 
+        description="Captation vidéo, live streaming multi-caméras, montage et solutions de visioconférence professionnelle pour vos événements au Sénégal."
+        keywords="streaming, live streaming, événementiel, captation vidéo, montage vidéo, visioconférence, Dakar, Saly, Mbour, Sénégal"
+        schema={JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "Service",
+          "name": "Streaming & Événementiel",
+          "description": "Captation vidéo, live streaming, montage technique et solutions de visioconférence pour vos événements.",
+          "provider": {
+            "@type": "LocalBusiness",
+            "name": "Infotech Pro Sn",
+            "address": {
+              "@type": "PostalAddress",
+              "addressLocality": "Saly",
+              "addressCountry": "SN"
+            }
+          }
+        })}
       />
       <div className="container">
         {/* Header Section */}
@@ -43,7 +60,7 @@ export default function Streaming() {
           className="relative rounded-3xl overflow-hidden shadow-2xl border-4 border-white mb-24 max-w-5xl mx-auto"
         >
           <div className="aspect-[21/9] bg-navy flex items-center justify-center relative">
-            <img 
+            <OptimizedImage 
               src="https://images.unsplash.com/photo-1522869635100-9f4c5e86af0c?auto=format&fit=crop&w=1600&q=80" 
               className="absolute inset-0 w-full h-full object-cover opacity-70" 
               alt="Régie vidéo et équipement de streaming"
@@ -156,7 +173,7 @@ export default function Streaming() {
               </ul>
             </div>
             <div className="bg-slate-100 min-h-[300px] lg:min-h-full relative">
-              <img 
+              <OptimizedImage 
                 src="https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&w=800&q=80" 
                 alt="Conférence entreprise" 
                 className="absolute inset-0 w-full h-full object-cover"
