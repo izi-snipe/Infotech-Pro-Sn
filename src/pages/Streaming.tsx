@@ -3,7 +3,6 @@ import { motion } from 'motion/react';
 import { Video, Camera, Film, Cast, MonitorPlay, Presentation, Mic, Users, ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { usePageContent } from '../hooks/usePageContent';
-import SEO from '../components/SEO';
 import OptimizedImage from '../components/OptimizedImage';
 
 const MotionDiv = motion.div;
@@ -21,26 +20,6 @@ export default function Streaming() {
 
   return (
     <main className="pt-24 pb-20">
-      <SEO 
-        title="Streaming Live & Événementiel - Dakar, Saly, Mbour | Infotech Pro Sn" 
-        description="Captation vidéo, live streaming multi-caméras, montage et solutions de visioconférence professionnelle pour vos événements au Sénégal."
-        keywords="streaming, live streaming, événementiel, captation vidéo, montage vidéo, visioconférence, Dakar, Saly, Mbour, Sénégal"
-        schema={JSON.stringify({
-          "@context": "https://schema.org",
-          "@type": "Service",
-          "name": "Streaming & Événementiel",
-          "description": "Captation vidéo, live streaming, montage technique et solutions de visioconférence pour vos événements.",
-          "provider": {
-            "@type": "LocalBusiness",
-            "name": "Infotech Pro Sn",
-            "address": {
-              "@type": "PostalAddress",
-              "addressLocality": "Saly",
-              "addressCountry": "SN"
-            }
-          }
-        })}
-      />
       <div className="container">
         {/* Header Section */}
         <div className="text-center mb-16 px-4">

@@ -3,7 +3,6 @@ import { motion } from 'motion/react';
 import { Shield, Settings, Database, Laptop, Network } from 'lucide-react';
 import FAQ from '../components/FAQ';
 import { usePageContent } from '../hooks/usePageContent';
-import SEO from '../components/SEO';
 import OptimizedImage from '../components/OptimizedImage';
 import QuoteSimulator from '../components/QuoteSimulator';
 
@@ -81,47 +80,6 @@ export default function Services() {
 
   return (
     <main className="pt-24 pb-20">
-      <SEO 
-        title="Solutions Informatiques & Installations - Starlink, Réseaux, Logiciels | Infotech Pro Sn" 
-        description="Expert en installation de kit Starlink, vidéosurveillance CCTV, systèmes réseaux complets et développement de logiciels sur mesure à Saly au Sénégal."
-        keywords="téléphonie IP, IPBX, PABX, assistance informatique, logiciels de gestion, Starlink, CCTV, vidéosurveillance, réseau, développement web, informatique, Saly, Sénégal, installation"
-        schema={JSON.stringify({
-          "@context": "https://schema.org",
-          "@type": "ItemList",
-          "itemListElement": [
-            {
-              "@type": "Service",
-              "position": 1,
-              "name": "Installation Starlink",
-              "description": "Installation complète de votre matériel Starlink pour un internet satellite haut débit performant, peu importe votre localisation.",
-              "provider": {
-                "@type": "LocalBusiness",
-                "name": "Infotech Pro Sn"
-              }
-            },
-            {
-              "@type": "Service",
-              "position": 2,
-              "name": "Vidéosurveillance (CCTV)",
-              "description": "Sécurisez vos locaux professionnels ou votre domicile avec nos systèmes de vidéosurveillance modernes et visualisables sur smartphone.",
-              "provider": {
-                "@type": "LocalBusiness",
-                "name": "Infotech Pro Sn"
-              }
-            },
-            {
-              "@type": "Service",
-              "position": 3,
-              "name": "Logiciels de Gestion & Web",
-              "description": "Développement et installation de logiciels de gestion (ERP, Caisse) et création de sites web ou d'applications sur mesure.",
-              "provider": {
-                "@type": "LocalBusiness",
-                "name": "Infotech Pro Sn"
-              }
-            }
-          ]
-        })}
-      />
       <div className="container">
         {/* Page Header */}
         <div className="text-center mb-20 px-4">

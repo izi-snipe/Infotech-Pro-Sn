@@ -7,6 +7,7 @@ import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-route
 import { useEffect, Suspense, lazy } from 'react';
 import { HelmetProvider } from 'react-helmet-async';
 import Layout from './components/Layout';
+import DynamicSEO from './components/DynamicSEO';
 
 const Home = lazy(() => import('./pages/Home'));
 const Services = lazy(() => import('./pages/Services'));
@@ -32,6 +33,7 @@ export default function App() {
   return (
     <HelmetProvider>
       <Router>
+        <DynamicSEO />
         <ScrollToTop />
         <Layout>
           <Suspense fallback={

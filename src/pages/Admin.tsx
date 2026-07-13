@@ -4,8 +4,7 @@ import { collection, query, orderBy, onSnapshot, updateDoc, doc, deleteDoc, setD
 import { signInWithPopup, GoogleAuthProvider, signOut } from 'firebase/auth';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
-import { Clock, CheckCircle, Phone, XCircle, Trash2, Mail, Briefcase, FileText, Layers, Save, Edit3 } from 'lucide-react';
-import SEO from '../components/SEO';
+import { Clock, CheckCircle, Phone, XCircle, Trash2, Mail, Briefcase, FileText, Layers, Save, Edit3, Shield } from 'lucide-react';
 
 import QuoteDiscussion from '../components/QuoteDiscussion';
 
@@ -182,32 +181,25 @@ export default function Admin() {
   if (!user) {
     return (
       <main className="pt-32 pb-20 min-h-screen flex items-center justify-center bg-slate-50">
-        <SEO title="Connexion Admin | Infotech Pro Sn" description="Espace d'administration." />
         <div className="bg-white p-10 rounded-2xl shadow-lg max-w-md w-full text-center">
           <h1 className="text-2xl font-bold text-navy mb-4">Espace Admin</h1>
-          <p className="text-slate-500 mb-8">Connectez-vous avec votre compte administrateur pour accéder à la gestion des requêtes.</p>
-          
-          {error && (
-            <div className="bg-red-50 text-red-600 p-4 rounded-xl mb-6 border border-red-100 text-sm break-words">
-              {error}
-            </div>
-          )}
-
+          <p className="text-slate-500 mb-8">Connectez-vous pour gérer le site.</p>
+          {error && <p className="text-red-500 mb-4 font-medium text-sm">{error}</p>}
           <button 
             onClick={handleLogin}
-            className="w-full bg-accent hover:bg-accent/90 text-white font-bold py-3 px-6 rounded-xl transition-all flex justify-center items-center gap-2"
+            className="w-full bg-navy hover:bg-navy/90 text-white font-bold py-3 px-6 rounded-xl transition-all flex justify-center items-center gap-3"
           >
-            Se connecter avec Google
+            Connexion Google
           </button>
         </div>
       </main>
     );
   }
 
-  if (user.email !== 'infotechprosn@gmail.com') {
+  const ADMIN_EMAILS = ['infotechprosn@gmail.com'];
+  if (user && !ADMIN_EMAILS.includes(user.email || '')) {
     return (
       <main className="pt-32 pb-20 min-h-screen flex items-center justify-center bg-slate-50">
-        <SEO title="Accès Refusé | Infotech Pro Sn" description="Accès refusé" />
         <div className="bg-white p-10 rounded-2xl shadow-lg max-w-md w-full text-center">
           <div className="w-16 h-16 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto mb-4">
             <XCircle size={32} />
@@ -249,31 +241,26 @@ export default function Admin() {
 
   return (
     <main className="pt-24 pb-20 min-h-screen bg-slate-50">
-      <SEO title="Tableau de bord Admin | Infotech Pro Sn" description="Gestion CMS et contacts." />
       <div className="container max-w-6xl mx-auto px-4">
         <div className="flex flex-col md:flex-row justify-between items-center mb-8 gap-4">
-          <div>
-            <h1 className="text-3xl font-bold text-navy">Tableau de bord Admin</h1>
-            <p className="text-slate-500">Gérez vos demandes de devis et messages de contact.</p>
-          </div>
           <div className="flex items-center gap-4">
-            <span className="text-sm font-medium text-slate-600">{user.email}</span>
-            <button 
-              onClick={() => signOut(auth)}
-              className="text-sm text-red-500 hover:text-red-700 font-bold transition-colors"
-            >
-              Déconnexion
-            </button>
+            <div className="w-12 h-12 bg-accent/10 rounded-xl flex items-center justify-center text-accent">
+              <Shield size={24} />
+            </div>
+            <div>
+              <h1 className="text-2xl md:text-3xl font-bold text-navy">Tableau de bord</h1>
+              <p className="text-slate-500 font-medium">Connecté en tant que {user.email}</p>
+            </div>
           </div>
+          <button 
+            onClick={() => signOut(auth)}
+            className="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold py-2.5 px-5 rounded-xl transition-all"
+          >
+            Déconnexion
+          </button>
         </div>
 
-        {error && (
-          <div className="bg-red-50 text-red-600 p-4 rounded-xl mb-8 border border-red-100">
-            {error} (Assurez-vous que votre email <b>{user.email}</b> est bien l'admin défini dans les règles Firestore).
-          </div>
-        )}
-
-        <div className="flex gap-2 mb-6 border-b border-slate-200 pb-2">
+        <div className="flex flex-wrap gap-2 mb-8 bg-white p-2 rounded-xl shadow-sm border border-slate-200">
           <button 
             onClick={() => setActiveTab('quotes')}
             className={`px-6 py-3 rounded-lg font-bold text-sm transition-all flex items-center gap-2 ${activeTab === 'quotes' ? 'bg-navy text-white' : 'text-slate-500 hover:bg-slate-100'}`}

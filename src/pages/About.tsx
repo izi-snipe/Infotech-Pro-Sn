@@ -3,7 +3,6 @@ import { motion } from 'motion/react';
 import { Target, Lightbulb, Users, Award, Shield, Settings, CheckCircle, ArrowRight, Zap, Globe, Heart } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { usePageContent } from '../hooks/usePageContent';
-import SEO from '../components/SEO';
 import OptimizedImage from '../components/OptimizedImage';
 
 const MotionDiv = motion.div;
@@ -31,25 +30,6 @@ export default function About() {
 
   return (
     <main className="pt-24 pb-20 relative overflow-hidden">
-      <SEO 
-        title="À Propos - Agence Informatique Saly, Sénégal | Infotech Pro Sn" 
-        description="Infotech Pro Sn est née de la volonté d'offrir un support technique de haut niveau à Saly et Mbour : Starlink, CCTV, Réseau et Développement sur mesure."
-        keywords="à propos, Infotech Pro Sn, Saly, Mbour, Sénégal, informatique, Starlink, vidéosurveillance, réseau"
-        schema={JSON.stringify({
-          "@context": "https://schema.org",
-          "@type": "AboutPage",
-          "name": "À Propos de Infotech Pro Sn",
-          "description": "L'expertise informatique de proximité au Sénégal sur la Petite Côte.",
-          "mainEntity": {
-            "@type": "Organization",
-            "name": "Infotech Pro Sn",
-            "url": "https://infotechpro.sn",
-            "logo": "https://infotechpro.sn/logo.png",
-            "foundingLocation": "Saly Portudal, Sénégal",
-            "description": "Prestataire de services informatiques et télécoms"
-          }
-        })}
-      />
       {/* Background Decor */}
       <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-accent/5 rounded-full blur-[120px] -z-10" />
       <div className="absolute bottom-0 left-0 w-[500px] h-[500px] bg-teal/5 rounded-full blur-[120px] -z-10" />
@@ -195,6 +175,7 @@ export default function About() {
               { name: "Cisco", logo: "https://upload.wikimedia.org/wikipedia/commons/0/08/Cisco_logo_blue_2016.svg", role: "Équipements Réseaux", desc: "Solutions réseaux, routeurs et commutateurs haute performance." },
               { name: "Yeastar", logo: "https://placehold.co/400x150/ffffff/1e293b.png?text=Yeastar&font=montserrat", role: "Téléphonie IP (IPBX)", desc: "Systèmes de communications unifiées et standards téléphoniques VoIP." },
               { name: "Grandstream", logo: "https://placehold.co/400x150/ffffff/1e293b.png?text=Grandstream&font=montserrat", role: "Communications VoIP", desc: "Téléphones IP, passerelles et solutions de visioconférence." },
+              { name: "ZKTeco", logo: "https://placehold.co/400x150/ffffff/1e293b.png?text=ZKTeco&font=montserrat", role: "Contrôle d'Accès & Biométrie", desc: "Solutions de pointage, contrôle d'accès et sécurité biométrique." },
               { name: "Odoo", logo: "https://upload.wikimedia.org/wikipedia/commons/4/4d/Odoo_logo_rgb.svg", role: "Logiciels de Gestion", desc: "Déploiement d'ERP complets pour la gestion de votre activité commerciale." }
             ].map((partner, i) => (
               <MotionDiv

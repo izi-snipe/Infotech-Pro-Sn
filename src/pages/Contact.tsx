@@ -4,7 +4,6 @@ import { Mail, Phone, MapPin, Send, CheckCircle, FileText, MessageSquare, Paperc
 
 import { db } from '../lib/firebase';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
-import SEO from '../components/SEO';
 import toast from 'react-hot-toast';
 
 const MotionDiv = motion.div;
@@ -146,37 +145,6 @@ export default function Contact() {
 
   return (
     <main className="pt-24 pb-20">
-      <SEO 
-        title="Contact & Localisation - Informatique Saly, Thiès, Mbour | Infotech Pro Sn" 
-        description="Contactez Infotech Pro Sn pour un dépannage informatique, une installation Starlink ou un devis web à Saly, Mbour, Somone, Ngaparou et sur toute la Petite Côte."
-        keywords="contact, devis informatique, Saly, Mbour, dépannage informatique, installation Starlink, Sénégal"
-        schema={JSON.stringify({
-          "@context": "https://schema.org",
-          "@type": "ContactPage",
-          "name": "Contact Infotech Pro Sn",
-          "description": "Formulaire de contact et demande de devis informatique sur la Petite Côte (Sénégal).",
-          "mainEntity": {
-            "@type": "LocalBusiness",
-            "name": "Infotech Pro Sn",
-            "telephone": "+221766952767",
-            "email": "infotechprosn@gmail.com",
-            "address": {
-              "@type": "PostalAddress",
-              "streetAddress": "Quartier Saly",
-              "addressLocality": "Saly Portudal",
-              "addressRegion": "Thiès",
-              "addressCountry": "SN"
-            },
-            "contactPoint": {
-              "@type": "ContactPoint",
-              "contactType": "customer service",
-              "telephone": "+221766952767",
-              "email": "infotechprosn@gmail.com",
-              "availableLanguage": "French"
-            }
-          }
-        })}
-      />
       <div className="container">
         <div className="text-center mb-16">
           <p className="text-accent font-bold uppercase tracking-widest text-sm mb-4">Contact</p>
