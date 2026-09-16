@@ -37,7 +37,22 @@ const PAGES_CONFIG: Record<string, { title: string, defaultContent: Record<strin
       histoireP1: "Basée au cœur de la Petite Côte, notre agence s'est rapidement imposée comme le partenaire de confiance des particuliers et des professionnels exigeants.",
       histoireP2: "De l'installation de solutions de connectivité par satellite à la sécurisation des espaces par la vidéosurveillance intelligente, nous repoussons les limites du possible.",
       mission: "Simplifier la technologie pour nos clients au quotidien.",
-      vision: "Devenir le pilier technologique de la Petite Côte."
+      vision: "Devenir le pilier technologique de la Petite Côte.",
+      event1Badge: "Présence Internationale",
+      event1Title: "GITEX Africa",
+      event1Image: "https://gitexafrica.com/images/gitex-africa-logo.svg",
+      event1Desc: "Infotech Pro Sn est fière de participer aux événements majeurs de l'innovation technologique en Afrique. Le GITEX Africa nous permet de découvrir les dernières avancées du secteur et de nouer des partenariats stratégiques pour vous offrir les solutions de demain.",
+      event1Tag: "Veille technologique & Innovation continue",
+      event2Badge: "Partenariat ERP",
+      event2Title: "Odoo Show",
+      event2Image: "https://upload.wikimedia.org/wikipedia/commons/4/4d/Odoo_logo_rgb.svg",
+      event2Desc: "Notre participation active à l'Odoo Show réaffirme notre expertise dans l'intégration de solutions de gestion d'entreprise. Cet événement est l'occasion d'échanger sur les meilleures pratiques et de certifier nos compétences sur la plateforme Odoo.",
+      event2Tag: "Expertise certifiée & Solutions de gestion intégrées",
+      event3Badge: "Cybersécurité Mondiale",
+      event3Title: "GISEC Global",
+      event3Image: "https://gisec.ae/images/GisecUpdatedLogo_as.png",
+      event3Desc: "Nous participons au salon international de la cybersécurité GISEC pour rester à la pointe des solutions de protection des données et d'infrastructures informatiques. Cet événement incontournable nous permet de renforcer notre pôle sécurité.",
+      event3Tag: "Sécurité & Protection des données"
     }
   },
   'services': {
