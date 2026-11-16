@@ -1,10 +1,11 @@
 {
-  "apiKey": "AIzaSyBt_Sa5GtKgSpc7eiUWudfVxQ5Vfl7YXD0",
-  "authDomain": "infotech-prosn.firebaseapp.com",
-  "projectId": "infotech-prosn",
-  "storageBucket": "infotech-prosn.firebasestorage.app",
-  "messagingSenderId": "628143276978",
-  "appId": "1:628143276978:web:dc0770028d4ae0e4341aab",
-  "measurementId": "G-HJFYWSXN54",
-  "firestoreDatabaseId": "(default)"
+  "projectId": "gen-lang-client-0774673531",
+  "appId": "1:961597979107:web:27bea1ebbc69e5440a08d6",
+  "apiKey": "AIzaSyAuh3b6eTr1zRQHBmSouq92ul--eBivWDs",
+  "authDomain": "gen-lang-client-0774673531.firebaseapp.com",
+  "storageBucket": "gen-lang-client-0774673531.firebasestorage.app",
+  "messagingSenderId": "961597979107",
+  "measurementId": "",
+  "oAuthClientId": "961597979107-q7aumjb0ngndaasbqlkp1urus492j7mh.apps.googleusercontent.com",
+  "recaptchaSiteKey": ""
 }

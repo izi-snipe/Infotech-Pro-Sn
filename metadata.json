@@ -2,5 +2,5 @@
   "name": "Infotech Pro Sn",
   "description": "Expert informatique au Sénégal : Installation Starlink, Vidéosurveillance, Réveloppement Web et Maintenance.",
   "requestFramePermissions": [],
-  "majorCapabilities": []
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

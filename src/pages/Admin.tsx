@@ -6,12 +6,14 @@ import {
   query,
   orderBy,
   onSnapshot,
+  addDoc,
   updateDoc,
   doc,
   deleteDoc,
   setDoc,
   getDoc,
   serverTimestamp,
+  writeBatch,
 } from 'firebase/firestore';
 import { signInWithPopup, GoogleAuthProvider, signOut } from 'firebase/auth';
 import { format, subDays, startOfDay, isSameDay } from 'date-fns';
@@ -49,13 +51,45 @@ import {
   ArrowUpRight,
   CheckSquare,
   Download,
+  Calendar,
+  Bot,
+  Sparkles,
+  CalendarCheck2,
+  MapPin,
+  Loader2,
+  Check,
+  RefreshCw,
+  ShieldCheck,
+  BellRing,
+  Filter,
 } from 'lucide-react';
 
 import QuoteDiscussion from '../components/QuoteDiscussion';
 import LampLogin from '../components/LampLogin';
+import AiMessageAgentPanel, {
+  AgentAppointmentRecord,
+  AiProposal,
+  handleFirestoreError,
+} from '../components/AiMessageAgentPanel';
+import {
+  buildWorkspaceGoogleProvider,
+  clearWorkspaceAccessToken,
+  connectGoogleWorkspace,
+  createWorkspaceCalendarEvent,
+  emitAdminNotification,
+  fetchWorkspaceCalendarEvents,
+  getWorkspaceAccessToken,
+  scanWorkspaceGmailMessages,
+  sendWorkspaceGmailReply,
+  setWorkspaceAccessToken,
+  subscribeWorkspaceAuthReset,
+  WorkspaceCalendarEvent,
+  WorkspaceGmailMessage,
+} from '../lib/workspaceAuth';
 
-type TabId = 'overview' | 'quotes' | 'messages' | 'pages';
+type TabId = 'overview' | 'quotes' | 'messages' | 'appointments' | 'pages';
 type StatusFilter = 'all' | 'new' | 'reviewed' | 'contacted' | 'closed';
+type AppointmentFilter = 'all' | 'scheduled' | 'confirmed' | 'completed' | 'cancelled';
 type ChartSeriesFilter = 'all' | 'quotes' | 'messages';
 
 interface QuoteItem {
@@ -76,7 +110,43 @@ interface MessageItem {
   subject: string;
   message: string;
   status: string;
+  aiReply?: string;
+  aiReplySubject?: string;
+  aiRepliedAt?: any;
+  appointmentId?: string;
+  gmailMessageId?: string;
+  gmailThreadId?: string;
+  gmailSentAt?: any;
   createdAt?: any;
+}
+
+interface AppointmentItem extends AgentAppointmentRecord {
+  createdAt?: any;
+}
+
+interface NotificationItem {
+  id: string;
+  type: 'appointment_created' | 'email_replied' | 'calendar_synced';
+  title: string;
+  description: string;
+  relatedId?: string;
+  linkUrl?: string;
+  read: boolean;
+  createdAt?: any;
+}
+
+type TriageCategory = 'client' | 'proposition' | 'emploi_stage';
+
+interface BatchTriageItem extends AiProposal {
+  messageId: string;
+  category: TriageCategory;
+  source?: 'firestore' | 'gmail';
+  clientName?: string;
+  clientEmail?: string;
+  originalSubject?: string;
+  gmailThreadId?: string;
+  rfcMessageId?: string;
+  isUnread?: boolean;
 }
 
 const PAGES_CONFIG: Record<string, { title: string; description: string; defaultContent: Record<string, string> }> = {
@@ -362,25 +432,53 @@ export default function Admin() {
   const [user, setUser] = useState(auth.currentUser);
   const [quotes, setQuotes] = useState<QuoteItem[]>([]);
   const [messages, setMessages] = useState<MessageItem[]>([]);
+  const [appointments, setAppointments] = useState<AppointmentItem[]>([]);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [isLoadingData, setIsLoadingData] = useState(true);
   const [activeTab, setActiveTab] = useState<TabId>('overview');
   const [isDark, setIsDark] = useState(false); // White-themed design by default matching the Reel
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [pagesMenuOpen, setPagesMenuOpen] = useState(false);
+  const [showNotificationsPanel, setShowNotificationsPanel] = useState(false);
   const [error, setError] = useState('');
+
+  // Google Workspace (Gmail + Calendar) State (in-memory token only)
+  const [workspaceToken, setWorkspaceToken] = useState<string | null>(() => getWorkspaceAccessToken());
+  const [calendarEvents, setCalendarEvents] = useState<WorkspaceCalendarEvent[]>([]);
+  const [unreadGmail, setUnreadGmail] = useState<WorkspaceGmailMessage[]>([]);
+  const [isSyncingWorkspace, setIsSyncingWorkspace] = useState(false);
+  const [desktopNotificationsEnabled, setDesktopNotificationsEnabled] = useState<boolean>(
+    () => typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted'
+  );
 
   // Filtering & selection state
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [appointmentFilter, setAppointmentFilter] = useState<AppointmentFilter>('all');
   const [overviewStatusFilter, setOverviewStatusFilter] = useState<'all' | 'new' | 'reviewed' | 'closed'>('all');
   const [chartFilter, setChartFilter] = useState<ChartSeriesFilter>('all');
   const [selectedQuoteId, setSelectedQuoteId] = useState<string | null>(null);
   const [selectedMessageId, setSelectedMessageId] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<{
-    collection: 'quotes' | 'messages';
+    collection: 'quotes' | 'messages' | 'appointments';
     id: string;
     label: string;
   } | null>(null);
+
+  // Batch AI Triage, Full-Inbox Newsletter Filtering & Confirmation state
+  const [isBatchTriaging, setIsBatchTriaging] = useState(false);
+  const [batchProposals, setBatchProposals] = useState<BatchTriageItem[]>([]);
+  const [triageCategoryFilter, setTriageCategoryFilter] = useState<'all' | TriageCategory>('all');
+  const [includeProcessedInScan, setIncludeProcessedInScan] = useState(false);
+  const [hasCompletedScan, setHasCompletedScan] = useState(false);
+  const [gmailScanStats, setGmailScanStats] = useState({
+    scannedCount: 0,
+    excludedHeadersCount: 0,
+    excludedAiCount: 0,
+    totalAnalyzed: 0,
+  });
+  const [approvingBatchId, setApprovingBatchId] = useState<string | null>(null);
+  const [pendingBatchConfirm, setPendingBatchConfirm] = useState<BatchTriageItem[] | null>(null);
 
   // CMS State
   const [selectedPage, setSelectedPage] = useState<string>('home');
@@ -394,9 +492,18 @@ export default function Admin() {
       setUser(currentUser);
       if (!currentUser) {
         setIsLoadingData(false);
+        setWorkspaceToken(null);
       }
     });
-    return () => unsubAuth();
+    const unsubReset = subscribeWorkspaceAuthReset(() => {
+      setWorkspaceToken(null);
+      setCalendarEvents([]);
+      setUnreadGmail([]);
+    });
+    return () => {
+      unsubAuth();
+      unsubReset();
+    };
   }, []);
 
   useEffect(() => {
@@ -431,11 +538,78 @@ export default function Admin() {
       }
     );
 
+    const qAppointments = query(collection(db, 'appointments'), orderBy('date', 'asc'));
+    const unsubAppointments = onSnapshot(
+      qAppointments,
+      (snapshot) => {
+        const list = snapshot.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<AppointmentItem, 'id'>),
+        }));
+        setAppointments(list);
+      },
+      (err) => {
+        console.error('Appointments listener error:', err);
+      }
+    );
+
+    const qNotifications = query(collection(db, 'notifications'), orderBy('createdAt', 'desc'));
+    const unsubNotifications = onSnapshot(
+      qNotifications,
+      (snapshot) => {
+        const list = snapshot.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<NotificationItem, 'id'>),
+        }));
+        setNotifications(list);
+      },
+      (err) => {
+        console.error('Notifications listener error:', err);
+      }
+    );
+
     return () => {
       unsubQuotes();
       unsubMessages();
+      unsubAppointments();
+      unsubNotifications();
     };
   }, [user]);
+
+  const syncWorkspaceData = async (tokenOverride?: string | null) => {
+    const activeToken = tokenOverride || workspaceToken;
+    if (!activeToken) return;
+    setIsSyncingWorkspace(true);
+    try {
+      const [events, gmailScan] = await Promise.all([
+        fetchWorkspaceCalendarEvents(activeToken),
+        scanWorkspaceGmailMessages(activeToken, true),
+      ]);
+      setCalendarEvents(events);
+      setUnreadGmail(gmailScan.messages);
+      setGmailScanStats((prev) => ({
+        ...prev,
+        scannedCount: gmailScan.scannedCount,
+        excludedHeadersCount: gmailScan.excludedHeadersCount,
+      }));
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Session Google Workspace expirée.';
+      if (msg.toLowerCase().includes('401') || msg.toLowerCase().includes('credential')) {
+        clearWorkspaceAccessToken();
+        setWorkspaceToken(null);
+      }
+      toast.error(msg);
+    } finally {
+      setIsSyncingWorkspace(false);
+    }
+  };
+
+  useEffect(() => {
+    if (workspaceToken) {
+      void syncWorkspaceData(workspaceToken);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [workspaceToken]);
 
   useEffect(() => {
     if (!user || activeTab !== 'pages') return;
@@ -475,8 +649,13 @@ export default function Admin() {
   const handleLogin = async () => {
     try {
       setError('');
-      const provider = new GoogleAuthProvider();
-      await signInWithPopup(auth, provider);
+      const provider = buildWorkspaceGoogleProvider();
+      const result = await signInWithPopup(auth, provider);
+      const credential = GoogleAuthProvider.credentialFromResult(result);
+      if (credential?.accessToken) {
+        setWorkspaceAccessToken(credential.accessToken);
+        setWorkspaceToken(credential.accessToken);
+      }
     } catch (err: any) {
       console.error(err);
       if (err?.code === 'auth/unauthorized-domain') {
@@ -489,13 +668,404 @@ export default function Admin() {
     }
   };
 
-  const handleStatusChange = async (collectionName: 'quotes' | 'messages', id: string, newStatus: string) => {
+  const handleConnectWorkspace = async () => {
+    try {
+      const { accessToken } = await connectGoogleWorkspace();
+      setWorkspaceToken(accessToken);
+      toast.success('Gmail & Google Calendar connectés !');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Connexion Google Workspace annulée.';
+      toast.error(msg);
+    }
+  };
+
+  const handleEnableDesktopNotifications = async () => {
+    if (typeof window === 'undefined' || !('Notification' in window)) {
+      toast.error('Notifications navigateur non prises en charge.');
+      return;
+    }
+    const perm = await Notification.requestPermission();
+    setDesktopNotificationsEnabled(perm === 'granted');
+    if (perm === 'granted') {
+      toast.success('Alertes bureau activées !');
+    } else {
+      toast.error('Permission refusée pour les alertes bureau.');
+    }
+  };
+
+  const markAllNotificationsRead = async () => {
+    const unreadNotifs = notifications.filter((n) => !n.read);
+    if (unreadNotifs.length === 0) return;
+    try {
+      const batch = writeBatch(db);
+      unreadNotifs.forEach((n) => {
+        batch.update(doc(db, 'notifications', n.id), { read: true });
+      });
+      await batch.commit();
+      toast.success('Notifications marquées comme lues');
+    } catch (err) {
+      handleFirestoreError(err, 'update', 'notifications');
+    }
+  };
+
+  const handleStatusChange = async (
+    collectionName: 'quotes' | 'messages' | 'appointments',
+    id: string,
+    newStatus: string
+  ) => {
     try {
       await updateDoc(doc(db, collectionName, id), { status: newStatus });
       toast.success('Statut mis à jour');
     } catch (err) {
       console.error(err);
       toast.error('Impossible de mettre à jour le statut');
+    }
+  };
+
+  const handleBatchAiTriage = async () => {
+    setIsBatchTriaging(true);
+    try {
+      // Refresh full Workspace Gmail inbox (read + unread, headers pre-filtered) & Calendar
+      let liveEvents = calendarEvents;
+      let liveGmail = unreadGmail;
+      let scannedCount = gmailScanStats.scannedCount;
+      let excludedHeadersCount = gmailScanStats.excludedHeadersCount;
+
+      if (workspaceToken) {
+        const [ev, gmScan] = await Promise.all([
+          fetchWorkspaceCalendarEvents(workspaceToken),
+          scanWorkspaceGmailMessages(workspaceToken, true),
+        ]);
+        liveEvents = ev;
+        liveGmail = gmScan.messages;
+        scannedCount = gmScan.scannedCount;
+        excludedHeadersCount = gmScan.excludedHeadersCount;
+        setCalendarEvents(ev);
+        setUnreadGmail(gmScan.messages);
+      }
+
+      const firestoreCandidates = messages
+        .filter((m) =>
+          includeProcessedInScan ? m.status !== 'closed' : m.status === 'new' && !m.appointmentId
+        )
+        .map((m) => ({
+          id: m.id,
+          name: m.name,
+          email: m.email,
+          subject: m.subject,
+          message: m.message,
+          source: 'firestore' as const,
+          isUnread: m.status === 'new',
+        }));
+
+      const processedGmailIds = new Set(
+        messages.map((m) => m.gmailMessageId).filter(Boolean) as string[]
+      );
+
+      const gmailCandidates = liveGmail
+        .filter(
+          (g) =>
+            (includeProcessedInScan || !processedGmailIds.has(g.gmailMessageId)) &&
+            g.fromEmail.toLowerCase() !== (user?.email || '').toLowerCase()
+        )
+        .map((g) => ({
+          id: `gmail_${g.gmailMessageId}`,
+          name: g.fromName,
+          email: g.fromEmail,
+          subject: g.subject,
+          message: g.body || g.snippet,
+          source: 'gmail' as const,
+          gmailThreadId: g.threadId,
+          rfcMessageId: g.rfcMessageId,
+          isUnread: g.isUnread,
+        }));
+
+      const combinedInput = [...gmailCandidates, ...firestoreCandidates].slice(0, 15);
+      if (combinedInput.length === 0) {
+        setGmailScanStats({
+          scannedCount,
+          excludedHeadersCount,
+          excludedAiCount: 0,
+          totalAnalyzed: 0,
+        });
+        setHasCompletedScan(true);
+        setBatchProposals([]);
+        toast(
+          workspaceToken
+            ? `${scannedCount} e-mail(s) scanné(s) · ${excludedHeadersCount} newsletter(s) exclue(s) · aucun nouveau message client/proposition/stage.`
+            : 'Aucun nouveau message client à traiter.'
+        );
+        setIsBatchTriaging(false);
+        return;
+      }
+
+      const mergedBusySlots = [
+        ...appointments
+          .filter((a) => a.status !== 'cancelled')
+          .map((a) => ({
+            date: a.date,
+            time: a.time,
+            durationMinutes: a.durationMinutes,
+            title: a.title,
+            status: a.status,
+          })),
+        ...liveEvents.map((ev) => ({
+          date: ev.date,
+          time: ev.time,
+          durationMinutes: ev.durationMinutes,
+          title: `[Google Calendar] ${ev.summary}`,
+          status: 'confirmed',
+        })),
+      ];
+
+      const response = await fetch('/api/ai/batch-triage', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          messages: combinedInput.map((item) => ({
+            id: item.id,
+            name: item.name,
+            email: item.email,
+            subject: item.subject,
+            message: item.message,
+          })),
+          existingAppointments: mergedBusySlots,
+          currentDateIso: new Date().toISOString(),
+        }),
+      });
+
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || "Erreur lors de l'analyse groupée.");
+      }
+
+      const excludedAiCount = typeof data.excludedAiCount === 'number' ? data.excludedAiCount : 0;
+      const totalAnalyzed = typeof data.totalAnalyzed === 'number' ? data.totalAnalyzed : combinedInput.length;
+
+      const results: BatchTriageItem[] = (Array.isArray(data.results) ? data.results : []).map(
+        (res: AiProposal & { messageId: string; category?: string }) => {
+          const matched = combinedInput.find((c) => c.id === res.messageId);
+          const validCat: TriageCategory =
+            res.category === 'proposition' || res.category === 'emploi_stage'
+              ? res.category
+              : 'client';
+          return {
+            ...res,
+            category: validCat,
+            source: matched?.source || 'firestore',
+            clientName: matched?.name || 'Client',
+            clientEmail: matched?.email || '',
+            originalSubject: matched?.subject || '',
+            gmailThreadId: matched?.gmailThreadId,
+            rfcMessageId: matched?.rfcMessageId,
+            isUnread: matched?.isUnread,
+          };
+        }
+      );
+
+      setGmailScanStats({
+        scannedCount,
+        excludedHeadersCount,
+        excludedAiCount,
+        totalAnalyzed,
+      });
+      setHasCompletedScan(true);
+      setTriageCategoryFilter('all');
+      setBatchProposals(results);
+
+      const totalExcluded = excludedHeadersCount + excludedAiCount;
+      toast.success(
+        `${results.length} message(s) retenu(s) (Clients, Propositions, Stages/Emplois) · ${totalExcluded} newsletter(s)/auto exclu(s)`
+      );
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Impossible d'exécuter le triage IA.";
+      toast.error(msg);
+    } finally {
+      setIsBatchTriaging(false);
+    }
+  };
+
+  const requestBatchApprove = (items: BatchTriageItem[]) => {
+    if (items.length === 0) return;
+    if (workspaceToken) {
+      // Mandatory user confirmation dialog before mutating Gmail / Google Calendar
+      setPendingBatchConfirm(items);
+    } else {
+      void executeBatchProposals(items);
+    }
+  };
+
+  const executeBatchProposals = async (items: BatchTriageItem[]) => {
+    setPendingBatchConfirm(null);
+    for (const proposal of items) {
+      await approveBatchProposal(proposal);
+    }
+    if (workspaceToken) {
+      void syncWorkspaceData();
+    }
+  };
+
+  const approveBatchProposal = async (proposal: BatchTriageItem) => {
+    const isFromGmail = proposal.source === 'gmail' || proposal.messageId.startsWith('gmail_');
+    const targetMsg = !isFromGmail ? messages.find((m) => m.id === proposal.messageId) : undefined;
+    const clientName = targetMsg?.name || proposal.clientName || 'Client';
+    const clientEmail = targetMsg?.email || proposal.clientEmail || '';
+    const originalSubject = targetMsg?.subject || proposal.originalSubject || 'Votre demande';
+
+    setApprovingBatchId(proposal.messageId);
+    try {
+      let appointmentId: string | undefined;
+      let googleEventId: string | undefined;
+      let googleCalendarLink: string | undefined;
+
+      // 1. Schedule on Google Calendar + Firestore if proposed
+      if (proposal.appointment?.shouldSchedule) {
+        if (workspaceToken) {
+          const calRes = await createWorkspaceCalendarEvent(workspaceToken, {
+            summary: proposal.appointment.title || `RDV — ${clientName}`,
+            description: `Client: ${clientName} (${clientEmail})\nService: ${proposal.detectedService}\n\n${proposal.appointment.notes || ''}`,
+            location: proposal.appointment.location || 'Saly / Petite Côte',
+            date: proposal.appointment.date,
+            time: proposal.appointment.time,
+            durationMinutes: Math.min(480, Math.max(15, Number(proposal.appointment.durationMinutes) || 60)),
+            attendeeEmail: clientEmail,
+          });
+          googleEventId = calRes.id;
+          googleCalendarLink = calRes.htmlLink || '';
+        }
+
+        const aptPayload: Record<string, unknown> = {
+          clientName: clientName.slice(0, 160),
+          clientEmail: (clientEmail || 'client@infotechpro.sn').slice(0, 160),
+          title: (proposal.appointment.title || `RDV — ${clientName}`).slice(0, 200),
+          serviceType: (proposal.appointment.serviceType || proposal.detectedService || 'IT').slice(0, 120),
+          date: proposal.appointment.date,
+          time: proposal.appointment.time,
+          durationMinutes: Math.min(480, Math.max(15, Number(proposal.appointment.durationMinutes) || 60)),
+          meetingType: (proposal.appointment.meetingType || 'sur-site').slice(0, 100),
+          location: (proposal.appointment.location || 'Saly / Petite Côte').slice(0, 200),
+          notes: (proposal.appointment.notes || '').slice(0, 2000),
+          status: googleEventId ? 'confirmed' : 'scheduled',
+          createdByAi: true,
+          createdAt: serverTimestamp(),
+        };
+        if (targetMsg?.id) aptPayload.sourceMessageId = targetMsg.id;
+        if (googleEventId) aptPayload.googleEventId = googleEventId.slice(0, 256);
+        if (googleCalendarLink) aptPayload.googleCalendarLink = googleCalendarLink.slice(0, 500);
+
+        try {
+          const aptRef = await addDoc(collection(db, 'appointments'), aptPayload);
+          appointmentId = aptRef.id;
+        } catch (err) {
+          handleFirestoreError(err, 'create', 'appointments');
+        }
+
+        await emitAdminNotification({
+          type: 'appointment_created',
+          title: `Rendez-vous fixé : ${proposal.appointment.title || clientName}`,
+          description: `${proposal.appointment.date} à ${proposal.appointment.time} (${proposal.appointment.durationMinutes} min) · ${
+            googleEventId ? 'Synchronisé Google Calendar' : 'Agenda Admin'
+          }`,
+          relatedId: appointmentId,
+          linkUrl: googleCalendarLink,
+          accessToken: workspaceToken,
+        });
+      }
+
+      // 2. Send email reply via Gmail if connected, else Firestore mail queue
+      let sentGmailId: string | undefined;
+      if (workspaceToken && clientEmail) {
+        const gmailRes = await sendWorkspaceGmailReply(workspaceToken, {
+          to: clientEmail,
+          subject: proposal.suggestedSubject || `RE: ${originalSubject}`,
+          body: proposal.replyDraft,
+          threadId: proposal.gmailThreadId || targetMsg?.gmailThreadId,
+          inReplyTo: proposal.rfcMessageId,
+        });
+        sentGmailId = gmailRes.id;
+
+        await emitAdminNotification({
+          type: 'email_replied',
+          title: `E-mail répondu à ${clientName}`,
+          description: `Objet : ${proposal.suggestedSubject} · Envoyé automatiquement via Gmail (${clientEmail})`,
+          relatedId: targetMsg?.id || sentGmailId,
+        });
+      } else if (clientEmail) {
+        try {
+          const safeReply = proposal.replyDraft
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/\n/g, '<br />');
+          await addDoc(collection(db, 'mail'), {
+            to: clientEmail.slice(0, 160),
+            message: {
+              subject: (proposal.suggestedSubject || `RE: ${originalSubject}`).slice(0, 300),
+              html: `<div style="font-family:Inter,Arial,sans-serif;line-height:1.6;"><p>${safeReply}</p></div>`,
+            },
+          });
+        } catch (err) {
+          handleFirestoreError(err, 'create', 'mail');
+        }
+
+        await emitAdminNotification({
+          type: 'email_replied',
+          title: `Réponse enregistrée pour ${clientName}`,
+          description: `Objet : ${proposal.suggestedSubject} · ${clientEmail}`,
+          relatedId: targetMsg?.id,
+        });
+      }
+
+      // 3. Persist message trace in Firestore
+      if (targetMsg) {
+        const updatePayload: Record<string, unknown> = {
+          aiReply: (proposal.replyDraft || '').slice(0, 6000),
+          aiReplySubject: (proposal.suggestedSubject || `RE: ${originalSubject}`).slice(0, 300),
+          aiRepliedAt: serverTimestamp(),
+          status: 'contacted',
+        };
+        if (appointmentId) updatePayload.appointmentId = appointmentId;
+        if (sentGmailId) {
+          updatePayload.gmailMessageId = sentGmailId.slice(0, 200);
+          updatePayload.gmailSentAt = serverTimestamp();
+        }
+        try {
+          await updateDoc(doc(db, 'messages', targetMsg.id), updatePayload);
+        } catch (err) {
+          handleFirestoreError(err, 'update', `messages/${targetMsg.id}`);
+        }
+      } else if (isFromGmail) {
+        // Save processed Gmail email summary to messages so it isn't re-processed
+        const rawGmailId = proposal.messageId.replace(/^gmail_/, '');
+        const newMsgPayload: Record<string, unknown> = {
+          name: clientName.slice(0, 200),
+          email: clientEmail.slice(0, 200),
+          subject: originalSubject.slice(0, 300),
+          message: `E-mail reçu dans Gmail (${proposal.analysisSummary})`.slice(0, 5000),
+          createdAt: serverTimestamp(),
+          status: 'contacted',
+          aiReply: (proposal.replyDraft || '').slice(0, 6000),
+          aiReplySubject: (proposal.suggestedSubject || `RE: ${originalSubject}`).slice(0, 300),
+          aiRepliedAt: serverTimestamp(),
+          gmailMessageId: rawGmailId.slice(0, 200),
+        };
+        if (appointmentId) newMsgPayload.appointmentId = appointmentId;
+        if (proposal.gmailThreadId) newMsgPayload.gmailThreadId = proposal.gmailThreadId.slice(0, 200);
+        if (sentGmailId) newMsgPayload.gmailSentAt = serverTimestamp();
+
+        try {
+          await addDoc(collection(db, 'messages'), newMsgPayload);
+        } catch (err) {
+          handleFirestoreError(err, 'create', 'messages');
+        }
+      }
+
+      setBatchProposals((prev) => prev.filter((p) => p.messageId !== proposal.messageId));
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Impossible de valider cette proposition.';
+      toast.error(msg);
+    } finally {
+      setApprovingBatchId(null);
     }
   };
 
@@ -547,6 +1117,28 @@ export default function Admin() {
   // Real computed metrics
   const newQuotesCount = useMemo(() => quotes.filter((q) => q.status === 'new').length, [quotes]);
   const newMessagesCount = useMemo(() => messages.filter((m) => m.status === 'new').length, [messages]);
+  const upcomingAppointmentsCount = useMemo(
+    () => appointments.filter((a) => a.status === 'scheduled' || a.status === 'confirmed').length,
+    [appointments]
+  );
+  const aiAppointmentsCount = useMemo(
+    () => appointments.filter((a) => a.createdByAi).length,
+    [appointments]
+  );
+  const filteredAppointments = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return appointments.filter((apt) => {
+      if (appointmentFilter !== 'all' && apt.status !== appointmentFilter) return false;
+      if (!q) return true;
+      return (
+        apt.clientName?.toLowerCase().includes(q) ||
+        apt.clientEmail?.toLowerCase().includes(q) ||
+        apt.title?.toLowerCase().includes(q) ||
+        apt.serviceType?.toLowerCase().includes(q) ||
+        apt.location?.toLowerCase().includes(q)
+      );
+    });
+  }, [appointments, appointmentFilter, searchQuery]);
   const totalRequests = quotes.length + messages.length;
   const totalClosed = useMemo(
     () => quotes.filter((q) => q.status === 'closed').length + messages.filter((m) => m.status === 'closed').length,
@@ -853,6 +1445,12 @@ export default function Admin() {
       items: [
         { id: 'quotes', label: 'Demandes de devis', icon: <Briefcase size={16} />, badge: newQuotesCount },
         { id: 'messages', label: 'Messages clients', icon: <Mail size={16} />, badge: newMessagesCount },
+        {
+          id: 'appointments',
+          label: 'Rendez-vous IA',
+          icon: <Calendar size={16} />,
+          badge: upcomingAppointmentsCount,
+        },
       ],
     },
     {
@@ -872,7 +1470,11 @@ export default function Admin() {
     },
     messages: {
       title: 'Messages clients',
-      subtitle: 'Boîte de réception directe du formulaire de contact.',
+      subtitle: 'Boîte de réception directe avec Agent IA de réponse & prise de rendez-vous.',
+    },
+    appointments: {
+      title: 'Rendez-vous & Agent IA',
+      subtitle: 'Agenda des interventions planifiées automatiquement depuis vos messages clients.',
     },
     pages: {
       title: 'Contenu CMS',
@@ -1102,20 +1704,183 @@ export default function Admin() {
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab(newQuotesCount >= newMessagesCount ? 'quotes' : 'messages');
-                setStatusFilter('new');
-              }}
-              className="relative p-2.5 rounded-full bg-white/[0.12] border border-white/25 text-white hover:bg-white/20 backdrop-blur-xl transition-colors cursor-pointer shadow-[inset_0_1px_0_rgba(255,255,255,0.25)]"
-              title={`${totalUnread} demande(s) non traitée(s)`}
-            >
-              <Bell size={16} />
-              {totalUnread > 0 && (
-                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-400" />
+            {/* Google Workspace Connection Status / Official Google Sign-In Button */}
+            {workspaceToken ? (
+              <button
+                type="button"
+                onClick={() => syncWorkspaceData()}
+                disabled={isSyncingWorkspace}
+                className="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-300/40 text-emerald-50 text-xs font-semibold backdrop-blur-xl hover:bg-emerald-500/30 transition-all cursor-pointer"
+                title="Synchroniser Gmail & Google Calendar"
+              >
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                <span>Gmail &amp; Calendar</span>
+                <RefreshCw size={12} className={isSyncingWorkspace ? 'animate-spin' : ''} />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleConnectWorkspace}
+                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white text-slate-800 border border-white/80 hover:bg-slate-50 text-xs font-semibold shadow-sm transition-all cursor-pointer whitespace-nowrap"
+                title="Connecter Gmail & Google Calendar"
+              >
+                <svg width="14" height="14" viewBox="0 0 48 48" aria-hidden="true">
+                  <path
+                    fill="#EA4335"
+                    d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
+                  />
+                  <path
+                    fill="#4285F4"
+                    d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"
+                  />
+                  <path
+                    fill="#FBBC05"
+                    d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"
+                  />
+                  <path
+                    fill="#34A853"
+                    d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
+                  />
+                </svg>
+                <span className="hidden sm:inline">Connecter Gmail &amp; Calendar</span>
+                <span className="sm:hidden">Google</span>
+              </button>
+            )}
+
+            {/* Notification Bell + Interactive Center */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setShowNotificationsPanel(!showNotificationsPanel)}
+                className="relative p-2.5 rounded-full bg-white/[0.12] border border-white/25 text-white hover:bg-white/20 backdrop-blur-xl transition-colors cursor-pointer shadow-[inset_0_1px_0_rgba(255,255,255,0.25)]"
+                title="Centre de notifications Agent IA"
+              >
+                <Bell size={16} />
+                {(notifications.filter((n) => !n.read).length > 0 || totalUnread > 0) && (
+                  <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-[10px] font-bold text-white flex items-center justify-center">
+                    {notifications.filter((n) => !n.read).length || totalUnread}
+                  </span>
+                )}
+              </button>
+
+              {showNotificationsPanel && (
+                <div
+                  className={`absolute right-0 mt-2 w-[340px] sm:w-[390px] rounded-2xl border shadow-2xl z-50 overflow-hidden backdrop-blur-2xl ${
+                    isDark ? 'bg-slate-900/95 border-white/20 text-white' : 'bg-white/95 border-slate-200 text-slate-900'
+                  }`}
+                >
+                  <div className={`px-4 py-3 border-b flex items-center justify-between gap-2 ${t.divider}`}>
+                    <div className="flex items-center gap-2">
+                      <BellRing size={15} className="text-cyan-500" />
+                      <span className="text-xs font-bold">Notifications Agent IA</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {!desktopNotificationsEnabled && (
+                        <button
+                          type="button"
+                          onClick={handleEnableDesktopNotifications}
+                          className="text-[11px] font-semibold text-cyan-500 hover:underline cursor-pointer"
+                        >
+                          Alertes bureau
+                        </button>
+                      )}
+                      {notifications.some((n) => !n.read) && (
+                        <button
+                          type="button"
+                          onClick={markAllNotificationsRead}
+                          className="text-[11px] font-semibold text-emerald-500 hover:underline cursor-pointer"
+                        >
+                          Tout lire
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setShowNotificationsPanel(false)}
+                        className={`p-1 rounded-lg ${t.muted} hover:text-rose-500 cursor-pointer`}
+                      >
+                        <X size={14} />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="max-h-[360px] overflow-y-auto divide-y divide-slate-500/10">
+                    {notifications.length === 0 ? (
+                      <div className="py-10 px-4 text-center">
+                        <Bell size={24} className={`mx-auto mb-2 ${t.muted}`} />
+                        <p className="text-xs font-semibold">Aucune notification récente</p>
+                        <p className={`text-[11px] mt-1 ${t.muted}`}>
+                          Chaque rendez-vous fixé ou e-mail répondu apparaîtra ici instantanément.
+                        </p>
+                      </div>
+                    ) : (
+                      notifications.slice(0, 15).map((notif) => (
+                        <div
+                          key={notif.id}
+                          onClick={async () => {
+                            if (!notif.read) {
+                              await updateDoc(doc(db, 'notifications', notif.id), { read: true });
+                            }
+                            if (notif.type === 'appointment_created' || notif.type === 'calendar_synced') {
+                              setActiveTab('appointments');
+                            } else if (notif.type === 'email_replied') {
+                              if (notif.relatedId) setSelectedMessageId(notif.relatedId);
+                              setActiveTab('messages');
+                            }
+                            setShowNotificationsPanel(false);
+                          }}
+                          className={`px-4 py-3 cursor-pointer transition-colors ${
+                            !notif.read
+                              ? isDark
+                                ? 'bg-cyan-500/10'
+                                : 'bg-cyan-50/70'
+                              : t.rowHover
+                          }`}
+                        >
+                          <div className="flex items-start gap-2.5">
+                            <div
+                              className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
+                                notif.type === 'appointment_created'
+                                  ? 'bg-emerald-500/15 text-emerald-500'
+                                  : 'bg-cyan-500/15 text-cyan-500'
+                              }`}
+                            >
+                              {notif.type === 'appointment_created' ? (
+                                <CalendarCheck2 size={14} />
+                              ) : (
+                                <Mail size={14} />
+                              )}
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <p className="text-xs font-bold leading-snug">{notif.title}</p>
+                              <p className={`text-[11px] mt-0.5 leading-snug ${t.muted}`}>
+                                {notif.description}
+                              </p>
+                              <div className="flex items-center justify-between gap-2 mt-1.5">
+                                <span className={`text-[10px] ${t.muted}`}>
+                                  {formatDate(notif.createdAt)}
+                                </span>
+                                {notif.linkUrl && (
+                                  <a
+                                    href={notif.linkUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="inline-flex items-center gap-1 text-[10px] font-semibold text-cyan-500 hover:underline"
+                                  >
+                                    <span>Voir Calendar</span>
+                                    <ExternalLink size={10} />
+                                  </a>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
               )}
-            </button>
+            </div>
 
             <button
               type="button"
@@ -1837,10 +2602,26 @@ export default function Admin() {
                             <p className={`text-xs font-medium truncate mb-2 ${t.muted}`}>
                               {msg.subject || 'Sans objet'}
                             </p>
-                            <span className={`inline-flex items-center gap-1 text-xs font-medium ${st.textClass}`}>
-                              {st.icon}
-                              {st.label}
-                            </span>
+                            <div className="flex items-center justify-between gap-2">
+                              <span className={`inline-flex items-center gap-1 text-xs font-medium ${st.textClass}`}>
+                                {st.icon}
+                                {st.label}
+                              </span>
+                              <div className="flex items-center gap-1.5">
+                                {msg.aiReply && (
+                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-600 text-[10px] font-semibold">
+                                    <Bot size={10} />
+                                    IA
+                                  </span>
+                                )}
+                                {msg.appointmentId && (
+                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-600 text-[10px] font-semibold">
+                                    <Calendar size={10} />
+                                    RDV
+                                  </span>
+                                )}
+                              </div>
+                            </div>
                           </button>
                         );
                       })}
@@ -1909,12 +2690,624 @@ export default function Admin() {
                           >
                             {selectedMessage.message}
                           </p>
+
+                          <AiMessageAgentPanel
+                            message={selectedMessage}
+                            existingAppointments={appointments}
+                            calendarEvents={calendarEvents}
+                            workspaceToken={workspaceToken}
+                            onConnectWorkspace={handleConnectWorkspace}
+                            isDark={isDark}
+                            onJumpToAppointments={() => setActiveTab('appointments')}
+                          />
                         </div>
                       </div>
                     )}
                   </div>
                 )}
               </div>
+            </div>
+          )}
+
+          {/* APPOINTMENTS & AI AGENT TAB */}
+          {activeTab === 'appointments' && (
+            <div className="max-w-[1360px] space-y-5">
+              {/* Batch Confirmation Modal for Gmail & Google Calendar */}
+              {pendingBatchConfirm && (
+                <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+                  <div
+                    className={`border rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 ${
+                      isDark ? 'bg-slate-900 border-white/15 text-white' : 'bg-white border-slate-200 text-slate-900'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-9 h-9 rounded-xl bg-cyan-500/15 text-cyan-500 flex items-center justify-center shrink-0">
+                          <ShieldCheck size={18} />
+                        </div>
+                        <div>
+                          <h4 className="text-sm font-bold">
+                            Confirmer l’automatisation Gmail &amp; Calendar ({pendingBatchConfirm.length})
+                          </h4>
+                          <p className={`text-[11px] ${t.muted}`}>
+                            Ces réponses seront envoyées depuis votre Gmail et les rendez-vous ajoutés à votre Google Calendar.
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setPendingBatchConfirm(null)}
+                        className={`p-1 rounded-lg ${t.muted} hover:text-rose-500 cursor-pointer`}
+                      >
+                        <X size={16} />
+                      </button>
+                    </div>
+
+                    <div className="max-h-60 overflow-y-auto space-y-2.5">
+                      {pendingBatchConfirm.map((item) => (
+                        <div key={item.messageId} className={`rounded-xl border p-3 text-xs ${t.subSurface}`}>
+                          <p className="font-bold">{item.clientName} ({item.clientEmail})</p>
+                          <p className={t.muted}>Gmail : {item.suggestedSubject}</p>
+                          {item.appointment?.shouldSchedule && (
+                            <p className="text-emerald-500 font-semibold mt-1">
+                              Calendar : {item.appointment.title} — {item.appointment.date} à {item.appointment.time}
+                            </p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="flex justify-end gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setPendingBatchConfirm(null)}
+                        className={`px-4 py-2 text-xs font-semibold rounded-xl border cursor-pointer ${t.subSurface} ${t.heading}`}
+                      >
+                        Annuler
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => executeBatchProposals(pendingBatchConfirm)}
+                        className="px-4 py-2 text-xs font-semibold text-white bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 rounded-xl shadow-md cursor-pointer"
+                      >
+                        Confirmer et exécuter ({pendingBatchConfirm.length})
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Google Workspace Live Sync Status Card */}
+              <div className={`border rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4 ${t.card}`}>
+                <div className="flex items-center gap-3 min-w-0">
+                  <div
+                    className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                      workspaceToken ? 'bg-emerald-500/15 text-emerald-500' : 'bg-amber-500/15 text-amber-500'
+                    }`}
+                  >
+                    <Bot size={18} />
+                  </div>
+                  <div className="min-w-0">
+                    <p className={`text-sm font-bold ${t.heading}`}>
+                      {workspaceToken
+                        ? 'Agent connecté à Gmail & Google Calendar (Filtre anti-newsletter actif)'
+                        : 'Connectez Gmail & Google Calendar pour l’automatisation complète'}
+                    </p>
+                    <p className={`text-xs truncate ${t.muted}`}>
+                      {workspaceToken
+                        ? `${gmailScanStats.scannedCount} e-mail(s) scannés · ${gmailScanStats.excludedHeadersCount} newsletter(s) exclue(s) · ${unreadGmail.length} candidat(s) · ${calendarEvents.length} événement(s) Calendar`
+                        : 'Scanne tous vos e-mails, exclut les newsletters et ne garde que Clients, Propositions & Stages/Emplois.'}
+                    </p>
+                  </div>
+                </div>
+
+                {workspaceToken ? (
+                  <button
+                    type="button"
+                    onClick={() => syncWorkspaceData()}
+                    disabled={isSyncingWorkspace}
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-semibold cursor-pointer ${t.subSurface} ${t.heading}`}
+                  >
+                    <RefreshCw size={13} className={isSyncingWorkspace ? 'animate-spin' : ''} />
+                    <span>Actualiser Gmail &amp; Calendar</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleConnectWorkspace}
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white text-slate-800 border border-slate-300 hover:bg-slate-50 text-xs font-semibold shadow-xs cursor-pointer"
+                  >
+                    <span>Sign in with Google</span>
+                  </button>
+                )}
+              </div>
+
+              {/* Top Actions & Batch AI Triage */}
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <h2 className={`text-lg font-bold ${t.heading}`}>Agenda des rendez-vous</h2>
+                  <p className={`text-xs mt-0.5 ${t.muted}`}>
+                    Scan complet Gmail &amp; messages : newsletters exclues, tri par Clients, Propositions &amp; Stages/Emplois.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <label
+                    className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-[11px] font-semibold cursor-pointer select-none ${t.subSurface} ${t.heading}`}
+                    title="Inclure également les e-mails déjà traités lors du scan"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={includeProcessedInScan}
+                      onChange={(e) => setIncludeProcessedInScan(e.target.checked)}
+                      className="rounded border-slate-300 text-cyan-500 focus:ring-cyan-500"
+                    />
+                    <span>Inclure déjà traités</span>
+                  </label>
+
+                  <button
+                    type="button"
+                    onClick={handleBatchAiTriage}
+                    disabled={isBatchTriaging}
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 disabled:opacity-50 text-white text-xs font-semibold shadow-md shadow-blue-500/25 transition-all cursor-pointer whitespace-nowrap"
+                  >
+                    {isBatchTriaging ? (
+                      <Loader2 size={14} className="animate-spin" />
+                    ) : (
+                      <Filter size={14} />
+                    )}
+                    <span>
+                      {isBatchTriaging
+                        ? 'Scan & filtrage en cours...'
+                        : workspaceToken
+                          ? `Scanner tous les mails (${unreadGmail.length} + ${
+                              messages.filter((m) =>
+                                includeProcessedInScan
+                                  ? m.status !== 'closed'
+                                  : m.status === 'new' && !m.appointmentId
+                              ).length
+                            })`
+                          : `Filtrer & analyser (${
+                              messages.filter((m) =>
+                                includeProcessedInScan
+                                  ? m.status !== 'closed'
+                                  : m.status === 'new' && !m.appointmentId
+                              ).length
+                            })`}
+                    </span>
+                  </button>
+
+                  <div className={`flex items-center gap-1 p-1 rounded-xl border overflow-x-auto ${t.card}`}>
+                    {(
+                      [
+                        { id: 'all', label: `Tous (${appointments.length})` },
+                        { id: 'scheduled', label: 'Planifiés' },
+                        { id: 'confirmed', label: 'Confirmés' },
+                        { id: 'completed', label: 'Terminés' },
+                        { id: 'cancelled', label: 'Annulés' },
+                      ] as { id: AppointmentFilter; label: string }[]
+                    ).map((f) => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => setAppointmentFilter(f.id)}
+                        className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                          appointmentFilter === f.id
+                            ? 'bg-blue-600 text-white'
+                            : `${t.muted} hover:text-blue-600`
+                        }`}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* 4 Compact Appointment KPI Cards */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                {[
+                  {
+                    label: 'Total rendez-vous',
+                    value: appointments.length,
+                    icon: <Calendar size={16} />,
+                    tone: 'text-sky-500 bg-sky-500/15',
+                  },
+                  {
+                    label: 'À venir',
+                    value: upcomingAppointmentsCount,
+                    icon: <Clock size={16} />,
+                    tone: 'text-amber-500 bg-amber-500/15',
+                  },
+                  {
+                    label: 'Confirmés',
+                    value: appointments.filter((a) => a.status === 'confirmed').length,
+                    icon: <CalendarCheck2 size={16} />,
+                    tone: 'text-emerald-500 bg-emerald-500/15',
+                  },
+                  {
+                    label: 'Créés par l’IA',
+                    value: aiAppointmentsCount,
+                    icon: <Bot size={16} />,
+                    tone: 'text-cyan-500 bg-cyan-500/15',
+                  },
+                ].map((stat) => (
+                  <div key={stat.label} className={`border rounded-2xl p-4 flex items-center gap-3.5 ${t.card}`}>
+                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${stat.tone}`}>
+                      {stat.icon}
+                    </div>
+                    <div>
+                      <p className={`text-xl font-bold tabular-nums ${t.heading}`}>{stat.value}</p>
+                      <p className={`text-xs font-medium ${t.muted}`}>{stat.label}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Scan & Newsletter Exclusion Summary + Categorized AI Proposals Review Panel */}
+              {(hasCompletedScan || batchProposals.length > 0) && (() => {
+                const clientCount = batchProposals.filter((p) => p.category === 'client').length;
+                const propCount = batchProposals.filter((p) => p.category === 'proposition').length;
+                const emploiCount = batchProposals.filter((p) => p.category === 'emploi_stage').length;
+                const visibleProposals =
+                  triageCategoryFilter === 'all'
+                    ? batchProposals
+                    : batchProposals.filter((p) => p.category === triageCategoryFilter);
+                const totalExcluded =
+                  gmailScanStats.excludedHeadersCount + gmailScanStats.excludedAiCount;
+
+                const categoryBadge = (cat: TriageCategory) => {
+                  switch (cat) {
+                    case 'proposition':
+                      return {
+                        label: 'Proposition',
+                        cls: 'bg-violet-500/15 text-violet-500 border border-violet-500/25',
+                      };
+                    case 'emploi_stage':
+                      return {
+                        label: 'Stage / Emploi',
+                        cls: 'bg-amber-500/15 text-amber-500 border border-amber-500/25',
+                      };
+                    default:
+                      return {
+                        label: 'Client',
+                        cls: 'bg-cyan-500/15 text-cyan-500 border border-cyan-500/25',
+                      };
+                  }
+                };
+
+                return (
+                  <div className={`border rounded-2xl p-5 space-y-4 ${t.card}`}>
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <Filter size={17} className="text-cyan-500" />
+                          <h3 className={`text-sm font-bold ${t.heading}`}>
+                            Boîte filtrée — Clients, Propositions &amp; Stages/Emplois ({batchProposals.length})
+                          </h3>
+                        </div>
+                        <p className={`text-[11px] ${t.muted}`}>
+                          {gmailScanStats.scannedCount > 0
+                            ? `${gmailScanStats.scannedCount} e-mail(s) Gmail scannés · `
+                            : ''}
+                          <span className="font-semibold text-rose-500">
+                            {totalExcluded} newsletter(s) &amp; mails automatiques exclus
+                          </span>{' '}
+                          · {batchProposals.length} message(s) pertinent(s) affiché(s)
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-3">
+                        {visibleProposals.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => requestBatchApprove(visibleProposals)}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-cyan-500 to-blue-600 text-white text-xs font-semibold cursor-pointer shadow-sm"
+                          >
+                            <Check size={12} />
+                            <span>Tout approuver ({visibleProposals.length})</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setBatchProposals([]);
+                            setHasCompletedScan(false);
+                          }}
+                          className={`text-xs font-semibold ${t.muted} hover:text-rose-500 cursor-pointer`}
+                        >
+                          Fermer
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Category Filter Pills */}
+                    <div className={`inline-flex flex-wrap items-center gap-1 p-1 rounded-xl border ${t.subSurface}`}>
+                      {(
+                        [
+                          { id: 'all', label: `Tous retenus (${batchProposals.length})` },
+                          { id: 'client', label: `Clients (${clientCount})` },
+                          { id: 'proposition', label: `Propositions (${propCount})` },
+                          { id: 'emploi_stage', label: `Stages & Emplois (${emploiCount})` },
+                        ] as { id: 'all' | TriageCategory; label: string }[]
+                      ).map((cat) => (
+                        <button
+                          key={cat.id}
+                          type="button"
+                          onClick={() => setTriageCategoryFilter(cat.id)}
+                          className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                            triageCategoryFilter === cat.id
+                              ? 'bg-slate-900 text-white'
+                              : `${t.muted} hover:text-cyan-500`
+                          }`}
+                        >
+                          {cat.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    {visibleProposals.length === 0 ? (
+                      <div className={`rounded-xl border p-6 text-center ${t.subSurface}`}>
+                        <p className={`text-xs font-semibold ${t.heading}`}>
+                          Aucun message dans cette catégorie après exclusion des newsletters.
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                        {visibleProposals.map((prop) => {
+                          const src = messages.find((m) => m.id === prop.messageId);
+                          const displayName = src?.name || prop.clientName || 'Client';
+                          const displayEmail = src?.email || prop.clientEmail || '';
+                          const catInfo = categoryBadge(prop.category);
+                          return (
+                            <div key={prop.messageId} className={`rounded-xl border p-4 space-y-3 ${t.subSurface}`}>
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0">
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <p className={`text-sm font-bold truncate ${t.heading}`}>{displayName}</p>
+                                    <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${catInfo.cls}`}>
+                                      {catInfo.label}
+                                    </span>
+                                    <span
+                                      className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${
+                                        prop.source === 'gmail'
+                                          ? 'bg-rose-500/15 text-rose-500'
+                                          : 'bg-sky-500/15 text-sky-500'
+                                      }`}
+                                    >
+                                      {prop.source === 'gmail' ? (prop.isUnread ? 'Gmail · Non lu' : 'Gmail') : 'Site web'}
+                                    </span>
+                                  </div>
+                                  <p className={`text-[11px] truncate ${t.muted}`}>{displayEmail}</p>
+                                  {prop.originalSubject && (
+                                    <p className={`text-[11px] font-medium truncate mt-0.5 ${t.heading}`}>
+                                      Objet : {prop.originalSubject}
+                                    </p>
+                                  )}
+                                </div>
+                                <span className="px-2 py-0.5 rounded-md bg-cyan-500/15 text-cyan-500 text-[10px] font-bold uppercase shrink-0">
+                                  {prop.detectedService}
+                                </span>
+                              </div>
+
+                              <p className={`text-xs ${t.muted}`}>{prop.analysisSummary}</p>
+
+                              <div className={`text-xs p-3 rounded-lg border whitespace-pre-wrap max-h-28 overflow-y-auto ${t.card} ${t.heading}`}>
+                                {prop.replyDraft}
+                              </div>
+
+                              {prop.appointment?.shouldSchedule && (
+                                <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-emerald-500">
+                                  <CalendarCheck2 size={14} />
+                                  <span>
+                                    {prop.appointment.date} à {prop.appointment.time} ({prop.appointment.durationMinutes} min) ·{' '}
+                                    {prop.appointment.location}
+                                  </span>
+                                </div>
+                              )}
+
+                              <div className="flex items-center justify-end gap-2 pt-1">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setBatchProposals((prev) => prev.filter((p) => p.messageId !== prop.messageId))
+                                  }
+                                  className={`px-3 py-1.5 rounded-lg border text-xs font-medium cursor-pointer ${t.card} ${t.muted}`}
+                                >
+                                  Ignorer
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => requestBatchApprove([prop])}
+                                  disabled={approvingBatchId === prop.messageId}
+                                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+                                >
+                                  {approvingBatchId === prop.messageId ? (
+                                    <Loader2 size={12} className="animate-spin" />
+                                  ) : (
+                                    <Check size={12} />
+                                  )}
+                                  <span>
+                                    {workspaceToken ? 'Envoyer Gmail & Planifier Calendar' : 'Approuver réponse & RDV'}
+                                  </span>
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+
+              {/* Appointments List */}
+              <div className={`border rounded-2xl overflow-hidden ${t.card}`}>
+                {filteredAppointments.length === 0 ? (
+                  <div className="py-16 px-4 text-center">
+                    <Calendar className={`mx-auto mb-3 ${t.muted}`} size={34} />
+                    <p className={`text-sm font-semibold ${t.heading}`}>Aucun rendez-vous trouvé</p>
+                    <p className={`text-xs mt-1 mb-4 ${t.muted}`}>
+                      Ouvrez un message client et lancez l’Agent IA pour proposer et enregistrer un rendez-vous.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('messages')}
+                      className="px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-500 rounded-xl transition-colors cursor-pointer"
+                    >
+                      Aller aux messages clients
+                    </button>
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className={`border-b text-[11px] uppercase tracking-wider font-semibold ${t.divider} ${t.muted}`}>
+                          <th className="py-3.5 px-5">Client</th>
+                          <th className="py-3.5 px-4">Rendez-vous &amp; Service</th>
+                          <th className="py-3.5 px-4">Créneau</th>
+                          <th className="py-3.5 px-4">Lieu / Format</th>
+                          <th className="py-3.5 px-4">Statut</th>
+                          <th className="py-3.5 px-5 text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className={`divide-y text-sm ${t.divider}`}>
+                        {filteredAppointments.map((apt) => (
+                          <tr key={apt.id} className={`transition-colors ${t.rowHover}`}>
+                            <td className="py-4 px-5">
+                              <p className={`font-semibold text-sm ${t.heading}`}>{apt.clientName}</p>
+                              <p className={`text-xs ${t.muted}`}>{apt.clientEmail}</p>
+                            </td>
+                            <td className="py-4 px-4">
+                              <div className="flex items-center gap-2">
+                                <p className={`text-xs font-bold ${t.heading}`}>{apt.title}</p>
+                                {apt.createdByAi && (
+                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-500 text-[10px] font-semibold shrink-0">
+                                    <Bot size={10} />
+                                    IA
+                                  </span>
+                                )}
+                              </div>
+                              <p className={`text-[11px] mt-0.5 ${t.muted}`}>{apt.serviceType}</p>
+                            </td>
+                            <td className="py-4 px-4 whitespace-nowrap">
+                              <p className={`text-xs font-bold tabular-nums ${t.heading}`}>{apt.date}</p>
+                              <p className={`text-[11px] tabular-nums ${t.muted}`}>
+                                {apt.time} · {apt.durationMinutes} min
+                              </p>
+                            </td>
+                            <td className="py-4 px-4">
+                              <p className={`text-xs font-medium flex items-center gap-1 ${t.heading}`}>
+                                <MapPin size={12} className="text-cyan-500 shrink-0" />
+                                <span>{apt.location}</span>
+                              </p>
+                              <p className={`text-[11px] ${t.muted}`}>{apt.meetingType}</p>
+                            </td>
+                            <td className="py-4 px-4">
+                              <select
+                                value={apt.status}
+                                onChange={(e) => handleStatusChange('appointments', apt.id, e.target.value)}
+                                className={`text-xs font-semibold border rounded-lg px-2.5 py-1.5 outline-none cursor-pointer ${t.input}`}
+                              >
+                                <option value="scheduled">Planifié</option>
+                                <option value="confirmed">Confirmé</option>
+                                <option value="completed">Terminé</option>
+                                <option value="cancelled">Annulé</option>
+                              </select>
+                            </td>
+                            <td className="py-4 px-5 text-right whitespace-nowrap">
+                              <div className="inline-flex items-center gap-1.5">
+                                {apt.googleCalendarLink && (
+                                  <a
+                                    href={apt.googleCalendarLink}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20 transition-colors inline-flex items-center gap-1"
+                                    title="Ouvrir dans Google Calendar"
+                                  >
+                                    <span>Calendar</span>
+                                    <ExternalLink size={11} />
+                                  </a>
+                                )}
+                                {apt.sourceMessageId && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setSelectedMessageId(apt.sourceMessageId || null);
+                                      setActiveTab('messages');
+                                    }}
+                                    className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg border transition-colors cursor-pointer ${t.subSurface} ${t.heading}`}
+                                    title="Voir le message d’origine"
+                                  >
+                                    Message
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setPendingDelete({
+                                      collection: 'appointments',
+                                      id: apt.id,
+                                      label: `le rendez-vous de ${apt.clientName}`,
+                                    })
+                                  }
+                                  className={`p-1.5 border rounded-lg transition-colors cursor-pointer ${t.subSurface} ${t.muted} hover:text-rose-600 hover:border-rose-300`}
+                                  title="Supprimer ce rendez-vous"
+                                >
+                                  <Trash2 size={14} />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+
+              {/* Synced Google Calendar Upcoming Events Preview */}
+              {workspaceToken && calendarEvents.length > 0 && (
+                <div className={`border rounded-2xl p-5 space-y-3 ${t.card}`}>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <CalendarCheck2 size={16} className="text-emerald-500" />
+                      <h3 className={`text-sm font-bold ${t.heading}`}>
+                        Événements à venir sur votre Google Calendar ({calendarEvents.length})
+                      </h3>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                    {calendarEvents.slice(0, 6).map((ev) => (
+                      <div key={ev.id} className={`rounded-xl border p-3.5 space-y-1.5 ${t.subSurface}`}>
+                        <div className="flex items-start justify-between gap-2">
+                          <p className={`text-xs font-bold line-clamp-1 ${t.heading}`}>{ev.summary}</p>
+                          {ev.htmlLink && (
+                            <a
+                              href={ev.htmlLink}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-cyan-500 hover:text-cyan-400 shrink-0"
+                              title="Ouvrir dans Google Calendar"
+                            >
+                              <ExternalLink size={12} />
+                            </a>
+                          )}
+                        </div>
+                        <p className={`text-[11px] font-semibold tabular-nums ${t.muted}`}>
+                          {ev.date} · {ev.time} ({ev.durationMinutes} min)
+                        </p>
+                        {ev.location && (
+                          <p className={`text-[11px] truncate ${t.muted}`}>
+                            <MapPin size={10} className="inline mr-1 text-cyan-500" />
+                            {ev.location}
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

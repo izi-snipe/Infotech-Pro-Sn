@@ -8,17 +8,18 @@ service cloud.firestore {
     function existing() { return resource.data; }
     function incoming() { return request.resource.data; }
     function isSignedIn() { return request.auth != null; }
-    function isAdmin() { 
-      return isSignedIn() && 
-             (request.auth.token.email == 'infotechprosn@gmail.com' && request.auth.token.email_verified == true); 
+    function isAdmin() {
+      return isSignedIn() &&
+             request.auth.token.email == 'infotechprosn@gmail.com' &&
+             request.auth.token.email_verified == true;
     }
-    
-    function isValidId(id) { 
-      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); 
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
     function isValidPage(data) {
-      return data.keys().hasAll(['title', 'content', 'slug', 'updatedAt']) && 
+      return data.keys().hasAll(['title', 'content', 'slug', 'updatedAt']) &&
              data.keys().size() == 4 &&
              data.title is string && data.title.size() > 0 && data.title.size() <= 200 &&
              data.content is string && data.content.size() <= 100000 &&
@@ -28,39 +29,104 @@ service cloud.firestore {
 
     function isValidQuote(data) {
       return data.keys().hasAll(['name', 'email', 'serviceType', 'budgetRange', 'details', 'createdAt', 'status']) &&
-             data.name is string &&
-             data.email is string &&
-             data.serviceType is string &&
-             data.budgetRange is string &&
-             data.details is string &&
+             data.name is string && data.name.size() <= 200 &&
+             data.email is string && data.email.size() <= 200 &&
+             data.serviceType is string && data.serviceType.size() <= 200 &&
+             data.budgetRange is string && data.budgetRange.size() <= 120 &&
+             data.details is string && data.details.size() <= 5000 &&
              data.createdAt is timestamp &&
              data.status in ['new', 'reviewed', 'contacted', 'closed'];
     }
 
     function isValidMessage(data) {
       return data.keys().hasAll(['name', 'email', 'subject', 'message', 'createdAt', 'status']) &&
-             data.name is string &&
-             data.email is string &&
-             data.subject is string &&
-             data.message is string &&
+             data.keys().hasOnly([
+               'name', 'email', 'subject', 'message', 'createdAt', 'status',
+               'aiReply', 'aiReplySubject', 'aiRepliedAt', 'appointmentId',
+               'gmailMessageId', 'gmailThreadId', 'gmailSentAt'
+             ]) &&
+             data.name is string && data.name.size() <= 200 &&
+             data.email is string && data.email.size() <= 200 &&
+             data.subject is string && data.subject.size() <= 300 &&
+             data.message is string && data.message.size() <= 5000 &&
              data.createdAt is timestamp &&
-             data.status in ['new', 'reviewed', 'contacted', 'closed'];
+             data.status in ['new', 'reviewed', 'contacted', 'closed'] &&
+             (!('aiReply' in data) || (data.aiReply is string && data.aiReply.size() <= 6000)) &&
+             (!('aiReplySubject' in data) || (data.aiReplySubject is string && data.aiReplySubject.size() <= 300)) &&
+             (!('aiRepliedAt' in data) || data.aiRepliedAt is timestamp) &&
+             (!('appointmentId' in data) || (data.appointmentId is string && data.appointmentId.size() <= 128)) &&
+             (!('gmailMessageId' in data) || (data.gmailMessageId is string && data.gmailMessageId.size() <= 200)) &&
+             (!('gmailThreadId' in data) || (data.gmailThreadId is string && data.gmailThreadId.size() <= 200)) &&
+             (!('gmailSentAt' in data) || data.gmailSentAt is timestamp);
+    }
+
+    function isValidAppointment(data) {
+      return data.keys().hasAll([
+               'clientName', 'clientEmail', 'title', 'serviceType', 'date', 'time',
+               'durationMinutes', 'meetingType', 'location', 'status', 'createdByAi', 'createdAt'
+             ]) &&
+             data.keys().hasOnly([
+               'clientName', 'clientEmail', 'title', 'serviceType', 'date', 'time',
+               'durationMinutes', 'meetingType', 'location', 'notes', 'status',
+               'sourceMessageId', 'googleEventId', 'googleCalendarLink', 'createdByAi', 'createdAt'
+             ]) &&
+             data.clientName is string && data.clientName.size() > 0 && data.clientName.size() <= 160 &&
+             data.clientEmail is string && data.clientEmail.size() > 0 && data.clientEmail.size() <= 160 &&
+             data.title is string && data.title.size() > 0 && data.title.size() <= 200 &&
+             data.serviceType is string && data.serviceType.size() > 0 && data.serviceType.size() <= 120 &&
+             data.date is string && data.date.size() == 10 && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+             data.time is string && data.time.size() == 5 && data.time.matches('^\\d{2}:\\d{2}$') &&
+             data.durationMinutes is number && data.durationMinutes >= 15 && data.durationMinutes <= 480 &&
+             data.meetingType is string && data.meetingType.size() > 0 && data.meetingType.size() <= 100 &&
+             data.location is string && data.location.size() > 0 && data.location.size() <= 200 &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 2000)) &&
+             data.status in ['scheduled', 'confirmed', 'completed', 'cancelled'] &&
+             (!('sourceMessageId' in data) || (data.sourceMessageId is string && data.sourceMessageId.size() <= 128)) &&
+             (!('googleEventId' in data) || (data.googleEventId is string && data.googleEventId.size() <= 256)) &&
+             (!('googleCalendarLink' in data) || (data.googleCalendarLink is string && data.googleCalendarLink.size() <= 500)) &&
+             data.createdByAi is bool &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['type', 'title', 'description', 'read', 'createdAt']) &&
+             data.keys().hasOnly(['type', 'title', 'description', 'relatedId', 'linkUrl', 'read', 'createdAt']) &&
+             data.type in ['appointment_created', 'email_replied', 'calendar_synced'] &&
+             data.title is string && data.title.size() > 0 && data.title.size() <= 200 &&
+             data.description is string && data.description.size() > 0 && data.description.size() <= 1000 &&
+             (!('relatedId' in data) || (data.relatedId is string && data.relatedId.size() <= 128)) &&
+             (!('linkUrl' in data) || (data.linkUrl is string && data.linkUrl.size() <= 500)) &&
+             data.read is bool &&
+             data.createdAt is timestamp;
     }
 
     function isValidMail(data) {
       return data.keys().hasAll(['to', 'message']) &&
+             data.keys().hasOnly(['to', 'message']) &&
              data.to == 'infotechprosn@gmail.com' &&
              data.message is map &&
              data.message.keys().hasAll(['subject', 'html']) &&
-             data.message.subject is string &&
-             data.message.html is string;
+             data.message.keys().hasOnly(['subject', 'html']) &&
+             data.message.subject is string && data.message.subject.size() <= 300 &&
+             data.message.html is string && data.message.html.size() <= 20000;
+    }
+
+    function isValidAdminMail(data) {
+      return data.keys().hasAll(['to', 'message']) &&
+             data.keys().hasOnly(['to', 'message']) &&
+             data.to is string && data.to.size() > 3 && data.to.size() <= 160 &&
+             data.message is map &&
+             data.message.keys().hasAll(['subject', 'html']) &&
+             data.message.keys().hasOnly(['subject', 'html']) &&
+             data.message.subject is string && data.message.subject.size() <= 300 &&
+             data.message.html is string && data.message.html.size() <= 20000;
     }
 
     function isValidComment(data) {
       return data.keys().hasAll(['text', 'createdAt', 'authorEmail', 'isAdmin']) &&
              data.text is string && data.text.size() > 0 && data.text.size() <= 2000 &&
              data.createdAt is timestamp &&
-             data.authorEmail is string &&
+             data.authorEmail is string && data.authorEmail.size() <= 200 &&
              data.isAdmin is bool;
     }
 
@@ -72,30 +138,51 @@ service cloud.firestore {
     }
 
     match /quotes/{quoteId} {
-      allow read: if isAdmin() || (isSignedIn() && resource.data.email == request.auth.token.email);
+      allow read: if isAdmin() || (isSignedIn() && existing().email == request.auth.token.email);
       allow create: if isValidId(quoteId) && isValidQuote(incoming()) && incoming().status == 'new';
       allow update: if isAdmin() && isValidId(quoteId) && isValidQuote(incoming());
       allow delete: if isAdmin() && isValidId(quoteId);
 
       match /comments/{commentId} {
         allow read: if isAdmin() || (isSignedIn() && get(/databases/$(database)/documents/quotes/$(quoteId)).data.email == request.auth.token.email);
-        allow create: if (isAdmin() || (isSignedIn() && get(/databases/$(database)/documents/quotes/$(quoteId)).data.email == request.auth.token.email)) 
-                      && isValidId(commentId) && isValidComment(incoming())
-                      && incoming().authorEmail == request.auth.token.email;
+        allow create: if (isAdmin() || (isSignedIn() && get(/databases/$(database)/documents/quotes/$(quoteId)).data.email == request.auth.token.email)) &&
+                      isValidId(commentId) && isValidComment(incoming()) &&
+                      incoming().authorEmail == request.auth.token.email;
         allow update, delete: if false;
       }
     }
 
     match /messages/{messageId} {
-      allow read: if isAdmin() || (isSignedIn() && resource.data.email == request.auth.token.email);
-      allow create: if isValidId(messageId) && isValidMessage(incoming()) && incoming().status == 'new';
-      allow update: if isAdmin() && isValidId(messageId) && isValidMessage(incoming());
+      allow read: if isAdmin() || (isSignedIn() && existing().email == request.auth.token.email);
+      allow create: if isValidId(messageId) && isValidMessage(incoming()) && incoming().status == 'new' &&
+                    !('aiReply' in incoming()) && !('aiReplySubject' in incoming()) &&
+                    !('aiRepliedAt' in incoming()) && !('appointmentId' in incoming()) &&
+                    !('gmailMessageId' in incoming()) && !('gmailThreadId' in incoming()) &&
+                    !('gmailSentAt' in incoming());
+      allow update: if isAdmin() && isValidId(messageId) && isValidMessage(incoming()) &&
+                    incoming().createdAt == existing().createdAt;
       allow delete: if isAdmin() && isValidId(messageId);
+    }
+
+    match /appointments/{appointmentId} {
+      allow read: if isAdmin() || (isSignedIn() && existing().clientEmail == request.auth.token.email);
+      allow create: if isAdmin() && isValidId(appointmentId) && isValidAppointment(incoming());
+      allow update: if isAdmin() && isValidId(appointmentId) && isValidAppointment(incoming()) &&
+                    incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(appointmentId);
+    }
+
+    match /notifications/{notificationId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && isValidId(notificationId) && isValidNotification(incoming());
+      allow update: if isAdmin() && isValidId(notificationId) && isValidNotification(incoming()) &&
+                    incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(notificationId);
     }
 
     match /mail/{mailId} {
       allow read: if isAdmin();
-      allow create: if isValidId(mailId) && isValidMail(incoming());
+      allow create: if isValidId(mailId) && ((isAdmin() && isValidAdminMail(incoming())) || isValidMail(incoming()));
       allow update: if isAdmin();
       allow delete: if isAdmin();
     }
