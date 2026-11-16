@@ -5,11 +5,19 @@ interface LogoProps {
   className?: string; // Appiled to container
   svgClassName?: string; // Applied to svg
   showText?: boolean;
+  showSubtitle?: boolean;
+  lightText?: boolean;
 }
 
-export default function Logo({ className, svgClassName, showText = true }: LogoProps) {
+export default function Logo({
+  className,
+  svgClassName,
+  showText = true,
+  showSubtitle = true,
+  lightText = false,
+}: LogoProps) {
   return (
-    <div className={cn("flex items-center gap-3 md:gap-4 group", className)}>
+    <div className={cn("flex items-center gap-3 group", className)}>
       {/* SVG Badge Logo */}
       <svg
         viewBox="0 0 120 120"
@@ -90,8 +98,24 @@ export default function Logo({ className, svgClassName, showText = true }: LogoP
       </svg>
       {showText && (
         <div className="flex flex-col">
-          <h1 className="text-base md:text-lg font-bold leading-none text-navy">Infotech Pro Sn</h1>
-          <p className="hidden sm:block text-[10px] uppercase tracking-widest font-semibold text-slate-500 mt-1">Assistance Informatique</p>
+          <span
+            className={cn(
+              "text-base md:text-lg font-bold leading-none whitespace-nowrap",
+              lightText ? "text-white" : "text-navy"
+            )}
+          >
+            Infotech Pro Sn
+          </span>
+          {showSubtitle && (
+            <p
+              className={cn(
+                "hidden sm:block text-[10px] uppercase tracking-widest font-semibold mt-1",
+                lightText ? "text-slate-400" : "text-slate-500"
+              )}
+            >
+              Assistance Informatique
+            </p>
+          )}
         </div>
       )}
     </div>
