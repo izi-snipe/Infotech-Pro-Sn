@@ -43,7 +43,7 @@ export default function FAQ({ darkMode = false }: FAQProps) {
           transition={{ duration: 0.5, delay: index * 0.08 }}
           className={
             darkMode
-              ? 'rounded-2xl bg-[#0b1222] border border-white/10 overflow-hidden transition-colors hover:border-sky-400/30'
+              ? 'rounded-2xl spatial-glass-subtle border border-white/18 overflow-hidden transition-colors hover:border-white/30'
               : 'glass-card hover:glass-card-hover !p-0 overflow-hidden'
           }
         >

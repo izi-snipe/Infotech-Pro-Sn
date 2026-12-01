@@ -74,10 +74,12 @@ export default function Tilt3DCard({
           rotateY,
           transformStyle: 'preserve-3d',
         }}
-        className={`relative h-full rounded-[1.75rem] bg-[#0b1222] border border-white/10 p-7 md:p-8 overflow-hidden shadow-[0_28px_70px_-20px_rgba(2,6,23,0.82)] transition-colors duration-300 hover:border-sky-400/35 ${innerClassName}`}
+        className={`relative h-full rounded-[1.85rem] spatial-glass border border-white/[0.17] p-7 md:p-8 overflow-hidden transition-colors duration-300 hover:border-white/30 ${innerClassName}`}
       >
         {/* Top specular glass lip */}
-        <div className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent" />
+        <div className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-white/45 to-transparent" />
+        {/* Soft diagonal refraction sheen */}
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/[0.06] via-transparent to-sky-400/[0.03]" />
         {/* Cursor-tracking volumetric radial glow */}
         <motion.div
           style={{ background: spotlight }}

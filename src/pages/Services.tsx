@@ -17,7 +17,8 @@ import { Link } from 'react-router-dom';
 import FAQ from '../components/FAQ';
 import QuoteSimulator from '../components/QuoteSimulator';
 import { usePageContent } from '../hooks/usePageContent';
-import Spatial3DShowcase, { SpatialSceneMode } from '../components/Spatial3DShowcase';
+import ParallaxCarouselStage, { CarouselSlideMode } from '../components/ParallaxCarouselStage';
+import PageBackdrop from '../components/PageBackdrop';
 import Tilt3DCard from '../components/Tilt3DCard';
 import datacenterImg from '../assets/images/it_network_datacenter_1794800663860.jpg';
 import starlinkVillaImg from '../assets/images/starlink_coastal_villa_1794800663084.jpg';
@@ -107,7 +108,7 @@ const detailedServices = [
 
 export default function Services() {
   const content = usePageContent('services', DEFAULT_CONTENT);
-  const [sceneMode, setSceneMode] = useState<SpatialSceneMode>('primary');
+  const [sceneMode, setSceneMode] = useState<CarouselSlideMode>('primary');
 
   const pillarServices = [
     {
@@ -145,17 +146,11 @@ export default function Services() {
   ];
 
   return (
-    <main className="bg-[#060913] text-slate-100 -mt-24 overflow-x-clip">
-      {/* 1. SPATIAL HERO WITH INTERACTIVE 3D INFRASTRUCTURE CORE */}
-      <section className="relative pt-32 md:pt-36 pb-20 md:pb-24 overflow-hidden">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-24 left-1/3 w-[600px] h-[600px] rounded-full bg-blue-600/20 blur-[140px]"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute top-32 -left-24 w-[480px] h-[480px] rounded-full bg-teal-500/15 blur-[130px]"
-        />
+    <main className="relative page-glass-backdrop text-slate-100 -mt-24 overflow-x-clip">
+      <PageBackdrop />
+
+      {/* 1. GLASS HERO WITH PARALLAX IMAGE & ANIMATED CAROUSEL */}
+      <section className="relative z-10 pt-32 md:pt-36 pb-20 md:pb-24 overflow-hidden">
 
         <div className="container relative z-10">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
@@ -199,25 +194,23 @@ export default function Services() {
             </motion.div>
 
             <motion.div
-              initial={{ opacity: 0, scale: 0.96, y: 20 }}
+              initial={{ opacity: 0, scale: 0.97, y: 18 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              transition={{ duration: 0.75, delay: 0.1 }}
+              transition={{ duration: 0.65, delay: 0.08 }}
               className="lg:col-span-7"
             >
-              <div className="relative rounded-[2.2rem] p-[1px] bg-gradient-to-br from-sky-400/40 via-white/10 to-teal-400/30 shadow-[0_30px_90px_-20px_rgba(37,99,235,0.35)]">
-                <Spatial3DShowcase
-                  variant="services"
-                  mode={sceneMode}
-                  onModeChange={setSceneMode}
-                />
-              </div>
+              <ParallaxCarouselStage
+                variant="services"
+                mode={sceneMode}
+                onModeChange={setSceneMode}
+              />
             </motion.div>
           </div>
         </div>
       </section>
 
-      {/* 2. 4 PÔLES PHARES — 3D TILT CARDS */}
-      <section className="py-20 bg-[#070b15] border-t border-white/[0.06]">
+      {/* 2. 4 PÔLES PHARES — FROSTED GLASS TILT CARDS */}
+      <section className="relative z-10 py-20 border-t border-white/[0.1]">
         <div className="container">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {pillarServices.map((service, i) => (
@@ -250,8 +243,8 @@ export default function Services() {
         </div>
       </section>
 
-      {/* 3. TOUS NOS DOMAINES D'INTERVENTION — ASYMMETRIC BENTO 3D */}
-      <section className="py-20 md:py-28 bg-[#060913] border-t border-white/[0.06]">
+      {/* 3. TOUS NOS DOMAINES D'INTERVENTION — ASYMMETRIC FROSTED GLASS BENTO */}
+      <section className="relative z-10 py-20 md:py-28 border-t border-white/[0.1]">
         <div className="container">
           <div className="max-w-2xl mb-14">
             <div className="inline-flex items-center gap-2.5 text-teal-400 font-semibold text-xs uppercase tracking-[0.18em] mb-4">
@@ -282,10 +275,11 @@ export default function Services() {
                       <img
                         src={service.image}
                         alt={service.title}
-                        className="absolute inset-0 w-full h-full object-cover opacity-75 group-hover:scale-105 transition-transform duration-700"
+                        referrerPolicy="no-referrer"
+                        className="absolute inset-0 w-full h-full object-cover opacity-80 group-hover:scale-105 transition-transform duration-700"
                       />
-                      <div className="absolute inset-0 bg-gradient-to-r from-transparent via-[#0b1222]/40 to-[#0b1222]" />
-                      <div className="absolute inset-0 bg-gradient-to-t from-[#0b1222] via-transparent to-transparent sm:hidden" />
+                      <div className="absolute inset-0 bg-gradient-to-r from-transparent via-[#091224]/35 to-[#091224]/90" />
+                      <div className="absolute inset-0 bg-gradient-to-t from-[#091224]/90 via-transparent to-transparent sm:hidden" />
                     </div>
 
                     <div className="sm:col-span-7 p-7 md:p-8 flex flex-col justify-center">
@@ -325,18 +319,18 @@ export default function Services() {
         </div>
       </section>
 
-      {/* 4. SIMULATEUR DE DEVIS (DARK SPATIAL MODE) */}
+      {/* 4. SIMULATEUR DE DEVIS (DARK SPATIAL GLASS) */}
       <section
         id="simulateur-devis"
-        className="py-20 bg-[#070b15] border-t border-white/[0.06]"
+        className="relative z-10 py-20 border-t border-white/[0.1]"
       >
         <div className="container">
           <QuoteSimulator darkMode={true} />
         </div>
       </section>
 
-      {/* 5. FAQ (DARK SPATIAL MODE) */}
-      <section className="py-20 md:py-28 bg-[#060913] border-t border-white/[0.06]">
+      {/* 5. FAQ (DARK SPATIAL GLASS) */}
+      <section className="relative z-10 py-20 md:py-28 border-t border-white/[0.1]">
         <div className="container">
           <div className="text-center mb-14">
             <div className="inline-flex items-center gap-2.5 text-sky-400 font-semibold text-xs uppercase tracking-[0.18em] mb-4">

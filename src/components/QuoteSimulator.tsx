@@ -67,7 +67,7 @@ export default function QuoteSimulator({ darkMode = false }: QuoteSimulatorProps
     <div
       className={
         darkMode
-          ? 'rounded-[2.25rem] p-8 md:p-12 bg-[#0b1222] border border-white/10 shadow-[0_30px_90px_-30px_rgba(0,0,0,0.85)]'
+          ? 'rounded-[2.25rem] p-8 md:p-12 spatial-glass border border-white/18'
           : 'bg-white rounded-[2.5rem] p-8 md:p-12 shadow-xl border border-slate-100'
       }
     >
@@ -75,7 +75,7 @@ export default function QuoteSimulator({ darkMode = false }: QuoteSimulatorProps
         <div
           className={
             darkMode
-              ? 'w-14 h-14 rounded-2xl bg-sky-500/15 border border-sky-400/30 text-sky-400 flex items-center justify-center shrink-0'
+              ? 'w-14 h-14 rounded-2xl bg-white/[0.1] border border-white/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.32)] text-sky-200 flex items-center justify-center shrink-0'
               : 'w-14 h-14 bg-accent/10 rounded-2xl flex items-center justify-center text-accent shrink-0'
           }
         >

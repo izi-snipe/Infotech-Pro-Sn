@@ -66,12 +66,14 @@ service cloud.firestore {
                'durationMinutes', 'meetingType', 'location', 'status', 'createdByAi', 'createdAt'
              ]) &&
              data.keys().hasOnly([
-               'clientName', 'clientEmail', 'title', 'serviceType', 'date', 'time',
+               'clientName', 'clientEmail', 'clientPhone', 'title', 'serviceType', 'date', 'time',
                'durationMinutes', 'meetingType', 'location', 'notes', 'status',
-               'sourceMessageId', 'googleEventId', 'googleCalendarLink', 'createdByAi', 'createdAt'
+               'sourceMessageId', 'sourceChannel', 'whatsappConversationId',
+               'googleEventId', 'googleCalendarLink', 'reminderSentAt', 'createdByAi', 'createdAt'
              ]) &&
              data.clientName is string && data.clientName.size() > 0 && data.clientName.size() <= 160 &&
              data.clientEmail is string && data.clientEmail.size() > 0 && data.clientEmail.size() <= 160 &&
+             (!('clientPhone' in data) || (data.clientPhone is string && data.clientPhone.size() <= 40)) &&
              data.title is string && data.title.size() > 0 && data.title.size() <= 200 &&
              data.serviceType is string && data.serviceType.size() > 0 && data.serviceType.size() <= 120 &&
              data.date is string && data.date.size() == 10 && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
@@ -82,8 +84,11 @@ service cloud.firestore {
              (!('notes' in data) || (data.notes is string && data.notes.size() <= 2000)) &&
              data.status in ['scheduled', 'confirmed', 'completed', 'cancelled'] &&
              (!('sourceMessageId' in data) || (data.sourceMessageId is string && data.sourceMessageId.size() <= 128)) &&
+             (!('sourceChannel' in data) || data.sourceChannel in ['email', 'whatsapp', 'web_widget', 'manual']) &&
+             (!('whatsappConversationId' in data) || (data.whatsappConversationId is string && data.whatsappConversationId.size() <= 128)) &&
              (!('googleEventId' in data) || (data.googleEventId is string && data.googleEventId.size() <= 256)) &&
              (!('googleCalendarLink' in data) || (data.googleCalendarLink is string && data.googleCalendarLink.size() <= 500)) &&
+             (!('reminderSentAt' in data) || data.reminderSentAt is timestamp) &&
              data.createdByAi is bool &&
              data.createdAt is timestamp;
     }
@@ -91,13 +96,81 @@ service cloud.firestore {
     function isValidNotification(data) {
       return data.keys().hasAll(['type', 'title', 'description', 'read', 'createdAt']) &&
              data.keys().hasOnly(['type', 'title', 'description', 'relatedId', 'linkUrl', 'read', 'createdAt']) &&
-             data.type in ['appointment_created', 'email_replied', 'calendar_synced'] &&
+             data.type in [
+               'appointment_created',
+               'email_replied',
+               'calendar_synced',
+               'whatsapp_escalation',
+               'whatsapp_appointment',
+               'whatsapp_reminder'
+             ] &&
              data.title is string && data.title.size() > 0 && data.title.size() <= 200 &&
              data.description is string && data.description.size() > 0 && data.description.size() <= 1000 &&
              (!('relatedId' in data) || (data.relatedId is string && data.relatedId.size() <= 128)) &&
              (!('linkUrl' in data) || (data.linkUrl is string && data.linkUrl.size() <= 500)) &&
              data.read is bool &&
              data.createdAt is timestamp;
+    }
+
+    function isValidWhatsAppConversation(data) {
+      return data.keys().hasAll([
+               'contactName', 'contactPhone', 'channel', 'language',
+               'aiPaused', 'needsHumanAttention', 'status', 'lastMessageAt', 'createdAt'
+             ]) &&
+             data.keys().hasOnly([
+               'contactName', 'contactPhone', 'channel', 'language',
+               'detectedService', 'location', 'estimatedBudgetFcfa', 'qualificationSummary',
+               'aiPaused', 'needsHumanAttention', 'escalationReason', 'status',
+               'lastMessagePreview', 'appointmentId', 'followUpSentAt', 'lastMessageAt', 'createdAt'
+             ]) &&
+             data.contactName is string && data.contactName.size() > 0 && data.contactName.size() <= 160 &&
+             data.contactPhone is string && data.contactPhone.size() > 0 && data.contactPhone.size() <= 40 &&
+             data.channel in ['whatsapp', 'web_widget', 'simulator'] &&
+             data.language in ['fr', 'en', 'wo'] &&
+             (!('detectedService' in data) || (data.detectedService is string && data.detectedService.size() <= 120)) &&
+             (!('location' in data) || (data.location is string && data.location.size() <= 160)) &&
+             (!('estimatedBudgetFcfa' in data) || (data.estimatedBudgetFcfa is string && data.estimatedBudgetFcfa.size() <= 120)) &&
+             (!('qualificationSummary' in data) || (data.qualificationSummary is string && data.qualificationSummary.size() <= 1500)) &&
+             data.aiPaused is bool &&
+             data.needsHumanAttention is bool &&
+             (!('escalationReason' in data) || (data.escalationReason is string && data.escalationReason.size() <= 500)) &&
+             data.status in ['active', 'qualified', 'booked', 'escalated', 'follow_up', 'closed'] &&
+             (!('lastMessagePreview' in data) || (data.lastMessagePreview is string && data.lastMessagePreview.size() <= 500)) &&
+             (!('appointmentId' in data) || (data.appointmentId is string && data.appointmentId.size() <= 128)) &&
+             (!('followUpSentAt' in data) || data.followUpSentAt is timestamp) &&
+             data.lastMessageAt is timestamp &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidWhatsAppChatMessage(data) {
+      return data.keys().hasAll(['sender', 'text', 'language', 'deliveryStatus', 'createdAt']) &&
+             data.keys().hasOnly(['sender', 'text', 'language', 'deliveryStatus', 'externalMessageId', 'createdAt']) &&
+             data.sender in ['client', 'assistant', 'admin'] &&
+             data.text is string && data.text.size() > 0 && data.text.size() <= 4000 &&
+             data.language in ['fr', 'en', 'wo'] &&
+             data.deliveryStatus in ['received', 'sent', 'simulated', 'failed'] &&
+             (!('externalMessageId' in data) || (data.externalMessageId is string && data.externalMessageId.size() <= 200)) &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidWhatsAppSettings(data) {
+      return data.keys().hasAll([
+               'autoReplyEnabled', 'autoBookCalendar', 'languagesEnabled', 'businessHours',
+               'pricingGuide', 'welcomeMessage', 'reminderLeadHours', 'followUpDelayHours', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'autoReplyEnabled', 'autoBookCalendar', 'languagesEnabled', 'businessHours',
+               'pricingGuide', 'welcomeMessage', 'reminderLeadHours', 'followUpDelayHours', 'updatedAt'
+             ]) &&
+             data.autoReplyEnabled is bool &&
+             data.autoBookCalendar is bool &&
+             data.languagesEnabled is string && data.languagesEnabled.size() <= 100 &&
+             data.businessHours is string && data.businessHours.size() <= 160 &&
+             data.pricingGuide is string && data.pricingGuide.size() <= 4000 &&
+             data.welcomeMessage is string && data.welcomeMessage.size() <= 1000 &&
+             data.reminderLeadHours is number && data.reminderLeadHours >= 1 && data.reminderLeadHours <= 72 &&
+             data.followUpDelayHours is number && data.followUpDelayHours >= 1 && data.followUpDelayHours <= 168 &&
+             data.updatedAt is timestamp;
     }
 
     function isValidMail(data) {
@@ -178,6 +251,30 @@ service cloud.firestore {
       allow update: if isAdmin() && isValidId(notificationId) && isValidNotification(incoming()) &&
                     incoming().createdAt == existing().createdAt;
       allow delete: if isAdmin() && isValidId(notificationId);
+    }
+
+    match /whatsapp_conversations/{conversationId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && isValidId(conversationId) && isValidWhatsAppConversation(incoming());
+      allow update: if isAdmin() && isValidId(conversationId) && isValidWhatsAppConversation(incoming()) &&
+                    incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(conversationId);
+
+      match /messages/{messageId} {
+        allow read: if isAdmin();
+        allow create: if isAdmin() && isValidId(conversationId) && isValidId(messageId) &&
+                      isValidWhatsAppChatMessage(incoming());
+        allow update: if isAdmin() && isValidId(conversationId) && isValidId(messageId) &&
+                      isValidWhatsAppChatMessage(incoming()) && incoming().createdAt == existing().createdAt;
+        allow delete: if isAdmin() && isValidId(conversationId) && isValidId(messageId);
+      }
+    }
+
+    match /whatsapp_settings/{settingId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && isValidId(settingId) && isValidWhatsAppSettings(incoming());
+      allow update: if isAdmin() && isValidId(settingId) && isValidWhatsAppSettings(incoming());
+      allow delete: if isAdmin() && isValidId(settingId);
     }
 
     match /mail/{mailId} {

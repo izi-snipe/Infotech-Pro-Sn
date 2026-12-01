@@ -3,11 +3,11 @@ import { Link, useLocation } from 'react-router-dom';
 import { Facebook, Linkedin, Instagram } from 'lucide-react';
 import Logo from './Logo';
 
-const DARK_SPATIAL_ROUTES = ['/', '/services', '/about', '/streaming'];
+const DARK_SPATIAL_ROUTES = ['/', '/services', '/about', '/streaming', '/contact'];
 
 export default function Footer() {
   const { pathname } = useLocation();
-  const isDark = DARK_SPATIAL_ROUTES.includes(pathname);
+  const isDark = DARK_SPATIAL_ROUTES.includes(pathname) || true;
 
   return (
     <footer

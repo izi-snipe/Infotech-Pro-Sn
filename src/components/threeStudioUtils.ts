@@ -294,8 +294,8 @@ export function createSignalBeamShaderMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: {
       uTime: { value: 0 },
-      uColorA: { value: new THREE.Color(0x38bdf8) },
-      uColorB: { value: new THREE.Color(0x14b8a6) },
+      uColorA: { value: new THREE.Color(0xbae6fd) },
+      uColorB: { value: new THREE.Color(0x94a3b8) },
     },
     vertexShader: `
       varying vec2 vUv;
@@ -318,26 +318,26 @@ export function createSignalBeamShaderMaterial(): THREE.ShaderMaterial {
       varying vec3 vViewPos;
       void main() {
         vec3 viewDir = normalize(vViewPos);
-        float fresnel = pow(1.0 - abs(dot(viewDir, vNormal)), 1.6);
+        float fresnel = pow(1.0 - abs(dot(viewDir, vNormal)), 1.8);
         float verticalFade = smoothstep(0.0, 0.25, vUv.y) * (1.0 - smoothstep(0.55, 1.0, vUv.y));
-        float rings = 0.5 + 0.5 * sin(vUv.y * 26.0 - uTime * 4.5);
-        float scan = pow(rings, 3.0) * 0.65 + 0.22;
+        float rings = 0.5 + 0.5 * sin(vUv.y * 22.0 - uTime * 3.5);
+        float scan = pow(rings, 2.5) * 0.4 + 0.2;
         vec3 col = mix(uColorA, uColorB, vUv.y);
-        float alpha = verticalFade * (fresnel * 0.48 + scan * 0.32);
-        gl_FragColor = vec4(col, alpha * 0.55);
+        float alpha = verticalFade * (fresnel * 0.36 + scan * 0.22);
+        gl_FragColor = vec4(col, alpha * 0.32);
       }
     `,
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
-    blending: THREE.AdditiveBlending,
+    blending: THREE.NormalBlending,
   });
 }
 
 export function createAtmosphereShaderMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: {
-      uColor: { value: new THREE.Color(0x38bdf8) },
+      uColor: { value: new THREE.Color(0xbae6fd) },
     },
     vertexShader: `
       varying vec3 vNormal;
@@ -356,12 +356,12 @@ export function createAtmosphereShaderMaterial(): THREE.ShaderMaterial {
       void main() {
         vec3 viewDir = normalize(vViewPos);
         float rim = 1.0 - max(0.0, dot(viewDir, vNormal));
-        float intensity = pow(rim, 3.2) * 0.9;
+        float intensity = pow(rim, 3.2) * 0.38;
         gl_FragColor = vec4(uColor, intensity);
       }
     `,
     transparent: true,
     depthWrite: false,
-    blending: THREE.AdditiveBlending,
+    blending: THREE.NormalBlending,
   });
 }

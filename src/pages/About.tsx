@@ -14,7 +14,8 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { usePageContent } from '../hooks/usePageContent';
-import Spatial3DShowcase, { SpatialSceneMode } from '../components/Spatial3DShowcase';
+import ParallaxCarouselStage, { CarouselSlideMode } from '../components/ParallaxCarouselStage';
+import PageBackdrop from '../components/PageBackdrop';
 import Tilt3DCard from '../components/Tilt3DCard';
 import ITEventFeed from '../components/ITEventFeed';
 import teamStudioImg from '../assets/images/engineering_team_studio_1794800667828.jpg';
@@ -106,7 +107,7 @@ const PARTNERS = [
 
 export default function About() {
   const content = usePageContent('about', DEFAULT_CONTENT);
-  const [globeMode, setGlobeMode] = useState<SpatialSceneMode>('primary');
+  const [globeMode, setGlobeMode] = useState<CarouselSlideMode>('primary');
 
   const stats = [
     {
@@ -159,17 +160,11 @@ export default function About() {
   ];
 
   return (
-    <main className="bg-[#060913] text-slate-100 -mt-24 overflow-x-clip">
-      {/* 1. SPATIAL HERO WITH 3D CONNECTED GLOBE */}
-      <section className="relative pt-32 md:pt-36 pb-20 md:pb-24 overflow-hidden">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-20 right-1/4 w-[600px] h-[600px] rounded-full bg-blue-600/20 blur-[140px]"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute top-40 -left-20 w-[480px] h-[480px] rounded-full bg-teal-500/15 blur-[130px]"
-        />
+    <main className="relative page-glass-backdrop text-slate-100 -mt-24 overflow-x-clip">
+      <PageBackdrop />
+
+      {/* 1. GLASS HERO WITH PARALLAX IMAGE & ANIMATED CAROUSEL */}
+      <section className="relative z-10 pt-32 md:pt-36 pb-20 md:pb-24 overflow-hidden">
 
         <div className="container relative z-10">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
@@ -199,13 +194,13 @@ export default function About() {
                 {stats.map((stat, idx) => (
                   <div
                     key={idx}
-                    className="rounded-2xl bg-[#0b1222] border border-white/10 p-4 flex flex-col gap-1.5"
+                    className="rounded-2xl spatial-glass-subtle border border-white/18 p-4 flex flex-col gap-1.5"
                   >
                     <div>{stat.icon}</div>
                     <div className="text-xl font-bold text-white tabular-nums tracking-tight">
                       {stat.value}
                     </div>
-                    <div className="text-[11px] font-medium text-slate-400">
+                    <div className="text-[11px] font-medium text-slate-300/80">
                       {stat.label}
                     </div>
                   </div>
@@ -213,27 +208,25 @@ export default function About() {
               </div>
             </motion.div>
 
-            {/* Interactive 3D Connected Globe */}
+            {/* Interactive Parallax Image & Animated Carousel */}
             <motion.div
-              initial={{ opacity: 0, scale: 0.96, y: 20 }}
+              initial={{ opacity: 0, scale: 0.97, y: 18 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              transition={{ duration: 0.75, delay: 0.1 }}
+              transition={{ duration: 0.65, delay: 0.08 }}
               className="lg:col-span-6"
             >
-              <div className="relative rounded-[2.2rem] p-[1px] bg-gradient-to-br from-sky-400/40 via-white/10 to-teal-400/30 shadow-[0_30px_90px_-20px_rgba(37,99,235,0.35)]">
-                <Spatial3DShowcase
-                  variant="about"
-                  mode={globeMode}
-                  onModeChange={setGlobeMode}
-                />
-              </div>
+              <ParallaxCarouselStage
+                variant="about"
+                mode={globeMode}
+                onModeChange={setGlobeMode}
+              />
             </motion.div>
           </div>
         </div>
       </section>
 
-      {/* 2. HISTOIRE, MISSION & VISION BENTO 3D */}
-      <section className="py-20 bg-[#070b15] border-t border-white/[0.06]">
+      {/* 2. HISTOIRE, MISSION & VISION BENTO */}
+      <section className="relative z-10 py-20 border-t border-white/[0.1]">
         <div className="container">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
             {/* Story Card (8 cols) */}
@@ -260,10 +253,11 @@ export default function About() {
                   <img
                     src={teamStudioImg}
                     alt="L'équipe d'ingénierie Infotech Pro Sn"
+                    referrerPolicy="no-referrer"
                     className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-r from-[#0b1222] via-[#0b1222]/30 to-transparent hidden md:block" />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#0b1222] via-transparent to-transparent md:hidden" />
+                  <div className="absolute inset-0 bg-gradient-to-r from-[#091224]/90 via-[#091224]/30 to-transparent hidden md:block" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#091224]/90 via-transparent to-transparent md:hidden" />
                 </div>
               </div>
             </Tilt3DCard>
@@ -303,7 +297,7 @@ export default function About() {
       </section>
 
       {/* 3. NOS ENGAGEMENTS (VALUES) */}
-      <section className="py-20 bg-[#060913] border-t border-white/[0.06]">
+      <section className="relative z-10 py-20 border-t border-white/[0.1]">
         <div className="container">
           <div className="text-center mb-14">
             <div className="inline-flex items-center gap-2.5 text-teal-400 font-semibold text-xs uppercase tracking-[0.18em] mb-4">
@@ -358,7 +352,7 @@ export default function About() {
       </section>
 
       {/* 4. PARTENAIRES TECHNOLOGIQUES */}
-      <section className="py-20 bg-[#070b15] border-t border-white/[0.06]">
+      <section className="relative z-10 py-20 border-t border-white/[0.1]">
         <div className="container">
           <div className="text-center mb-14">
             <div className="inline-flex items-center gap-2.5 text-sky-400 font-semibold text-xs uppercase tracking-[0.18em] mb-4">
@@ -411,7 +405,7 @@ export default function About() {
       </section>
 
       {/* 5. ÉVÉNEMENTS & SALONS (FLUX ANIMÉ ET DYNAMIQUE) */}
-      <section className="py-20 bg-[#060913] border-t border-white/[0.06]">
+      <section className="relative z-10 py-20 border-t border-white/[0.1]">
         <div className="container">
           <div className="text-center mb-14">
             <div className="inline-flex items-center gap-2.5 text-teal-400 font-semibold text-xs uppercase tracking-[0.18em] mb-4">
@@ -434,17 +428,17 @@ export default function About() {
       </section>
 
       {/* 6. CONVERSION CTA */}
-      <section className="pb-24 pt-6 bg-[#060913]">
+      <section className="relative z-10 pb-24 pt-6">
         <div className="container">
           <motion.div
             initial={{ opacity: 0, y: 24 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
-            className="rounded-[2.25rem] p-10 md:p-16 lg:p-20 bg-gradient-to-br from-[#0e1a36] via-[#0b1327] to-[#081b29] border border-sky-400/20 text-center flex flex-col items-center relative overflow-hidden"
+            className="rounded-[2.25rem] p-10 md:p-16 lg:p-20 spatial-glass border border-white/20 text-center flex flex-col items-center relative overflow-hidden"
           >
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute -top-24 right-1/4 w-96 h-96 rounded-full bg-sky-500/20 blur-[110px]"
+              className="pointer-events-none absolute inset-x-12 top-0 h-px bg-gradient-to-r from-transparent via-white/50 to-transparent"
             />
             <div className="relative z-10 max-w-3xl mx-auto">
               <h2

@@ -1,11 +1,5 @@
-import React, { useRef, useState } from 'react';
-import {
-  motion,
-  useMotionTemplate,
-  useMotionValue,
-  useSpring,
-  useTransform,
-} from 'motion/react';
+import React, { useState } from 'react';
+import { motion } from 'motion/react';
 import {
   ArrowRight,
   Camera,
@@ -23,7 +17,9 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { usePageContent } from '../hooks/usePageContent';
-import Broadcast3DScene, { BroadcastMode } from '../components/Broadcast3DScene';
+import ParallaxCarouselStage, { CarouselSlideMode } from '../components/ParallaxCarouselStage';
+import PageBackdrop from '../components/PageBackdrop';
+import Tilt3DCard from '../components/Tilt3DCard';
 import studioImg from '../assets/images/broadcast_studio_conference_1794799351862.jpg';
 
 const DEFAULT_CONTENT = {
@@ -36,83 +32,19 @@ const DEFAULT_CONTENT = {
     "Faites rayonner votre entreprise à l'international grâce à une diffusion en direct stable et professionnelle sur les plateformes de votre choix.",
 };
 
-interface Tilt3DCardProps {
-  children: React.ReactNode;
-  className?: string;
-  glowColor?: string;
-  delay?: number;
-}
+type BroadcastMode = 'camera' | 'studio' | 'stream';
 
-function Tilt3DCard({
-  children,
-  className = '',
-  glowColor = 'rgba(56, 189, 248, 0.16)',
-  delay = 0,
-}: Tilt3DCardProps) {
-  const cardRef = useRef<HTMLDivElement>(null);
-  const mouseX = useMotionValue(0.5);
-  const mouseY = useMotionValue(0.5);
-  const spotX = useMotionValue(50);
-  const spotY = useMotionValue(50);
+const BROADCAST_TO_SLIDE: Record<BroadcastMode, CarouselSlideMode> = {
+  camera: 'primary',
+  studio: 'secondary',
+  stream: 'tertiary',
+};
 
-  const springConfig = { stiffness: 220, damping: 24, mass: 0.6 };
-  const smoothX = useSpring(mouseX, springConfig);
-  const smoothY = useSpring(mouseY, springConfig);
-
-  const rotateX = useTransform(smoothY, [0, 1], [6, -6]);
-  const rotateY = useTransform(smoothX, [0, 1], [-6, 6]);
-  const spotlight = useMotionTemplate`radial-gradient(420px circle at ${spotX}% ${spotY}%, ${glowColor}, transparent 68%)`;
-
-  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    const el = cardRef.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    const px = (e.clientX - rect.left) / rect.width;
-    const py = (e.clientY - rect.top) / rect.height;
-    mouseX.set(px);
-    mouseY.set(py);
-    spotX.set(px * 100);
-    spotY.set(py * 100);
-  };
-
-  const handleMouseLeave = () => {
-    mouseX.set(0.5);
-    mouseY.set(0.5);
-  };
-
-  return (
-    <motion.div
-      ref={cardRef}
-      initial={{ opacity: 0, y: 28 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.2 }}
-      transition={{ duration: 0.55, delay, ease: [0.22, 1, 0.36, 1] }}
-      onMouseMove={handleMouseMove}
-      onMouseLeave={handleMouseLeave}
-      style={{
-        perspective: 1100,
-      }}
-      className={className}
-    >
-      <motion.div
-        style={{
-          rotateX,
-          rotateY,
-          transformStyle: 'preserve-3d',
-        }}
-        className="relative h-full rounded-[1.75rem] bg-[#0b1222] border border-white/10 p-7 md:p-8 overflow-hidden shadow-[0_24px_60px_-20px_rgba(2,6,23,0.75)] transition-colors duration-300 hover:border-sky-400/30"
-      >
-        <motion.div
-          style={{ background: spotlight }}
-          className="pointer-events-none absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-        />
-        <div className="relative z-10 h-full flex flex-col justify-between" style={{ transform: 'translateZ(20px)' }}>
-          {children}
-        </div>
-      </motion.div>
-    </motion.div>
-  );
-}
+const SLIDE_TO_BROADCAST: Record<CarouselSlideMode, BroadcastMode> = {
+  primary: 'camera',
+  secondary: 'studio',
+  tertiary: 'stream',
+};
 
 const PIPELINE_STEPS: {
   id: string;
@@ -169,27 +101,11 @@ export default function Streaming() {
     PIPELINE_STEPS.find((s) => s.mode === studioMode) || PIPELINE_STEPS[0];
 
   return (
-    <main className="bg-[#060913] text-slate-100 -mt-24 overflow-x-clip">
-      {/* 1. SPATIAL GPT/ASTRA HERO */}
-      <section className="relative pt-32 md:pt-36 pb-20 md:pb-24 overflow-hidden">
-        {/* Volumetric Atmospheric Glows (Ambient Depth) */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-24 left-1/4 w-[620px] h-[620px] rounded-full bg-blue-600/20 blur-[140px]"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute top-32 -right-24 w-[520px] h-[520px] rounded-full bg-teal-500/15 blur-[130px]"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-[0.16]"
-          style={{
-            backgroundImage:
-              'radial-gradient(rgba(148, 163, 184, 0.35) 1px, transparent 1px)',
-            backgroundSize: '28px 28px',
-          }}
-        />
+    <main className="relative page-glass-backdrop text-slate-100 -mt-24 overflow-x-clip">
+      <PageBackdrop />
+
+      {/* 1. GLASS HERO WITH PARALLAX IMAGE & ANIMATED CAROUSEL */}
+      <section className="relative z-10 pt-32 md:pt-36 pb-20 md:pb-24 overflow-hidden">
 
         <div className="container relative z-10">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
@@ -264,19 +180,18 @@ export default function Streaming() {
               </div>
             </motion.div>
 
-            {/* Real-Time 3D WebGL Broadcast Rig Centerpiece */}
+            {/* Interactive Parallax Image & Animated Broadcast Carousel */}
             <motion.div
-              initial={{ opacity: 0, scale: 0.96, y: 20 }}
+              initial={{ opacity: 0, scale: 0.97, y: 18 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              transition={{ duration: 0.75, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
+              transition={{ duration: 0.65, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
               className="lg:col-span-7 relative"
             >
-              <div className="relative rounded-[2.2rem] p-[1px] bg-gradient-to-br from-sky-400/40 via-white/10 to-teal-400/30 shadow-[0_30px_90px_-20px_rgba(37,99,235,0.35)]">
-                <Broadcast3DScene
-                  mode={studioMode}
-                  onModeChange={setStudioMode}
-                />
-              </div>
+              <ParallaxCarouselStage
+                variant="streaming"
+                mode={BROADCAST_TO_SLIDE[studioMode]}
+                onModeChange={(next) => setStudioMode(SLIDE_TO_BROADCAST[next])}
+              />
             </motion.div>
           </div>
 
@@ -329,8 +244,8 @@ export default function Streaming() {
         </div>
       </section>
 
-      {/* 3. INTERACTIVE 3D TILT BENTO GRID (NOS SERVICES DE PRODUCTION) */}
-      <section id="services-broadcast" className="relative py-20 md:py-28 border-t border-white/[0.06] bg-[#070b15]">
+      {/* 3. INTERACTIVE FROSTED GLASS BENTO GRID (NOS SERVICES DE PRODUCTION) */}
+      <section id="services-broadcast" className="relative z-10 py-20 md:py-28 border-t border-white/[0.1]">
         <div className="container relative z-10">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-14">
             <div className="max-w-2xl">
@@ -544,7 +459,7 @@ export default function Streaming() {
       </section>
 
       {/* 4. PIPELINE BROADCAST INTERACTIF */}
-      <section className="relative py-20 md:py-28 bg-[#090e1c] border-t border-white/[0.06]">
+      <section className="relative z-10 py-20 md:py-28 border-t border-white/[0.1]">
         <div className="container">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
             <div className="lg:col-span-5">
@@ -602,8 +517,8 @@ export default function Streaming() {
                     transition={{ duration: 0.45, delay: index * 0.08 }}
                     className={`w-full text-left rounded-[1.5rem] p-6 md:p-7 border transition-all duration-300 cursor-pointer flex items-start gap-5 ${
                       isActive
-                        ? 'bg-[#0f182e] border-sky-400/45 shadow-[0_18px_45px_-15px_rgba(37,99,235,0.4)]'
-                        : 'bg-[#0b1120] border-white/10 hover:border-white/25 hover:bg-[#0d1528]'
+                        ? 'spatial-glass border-sky-300/50 shadow-[0_18px_45px_-15px_rgba(37,99,235,0.4)]'
+                        : 'spatial-glass-subtle border-white/15 hover:border-white/30'
                     }`}
                   >
                     <div
@@ -641,9 +556,9 @@ export default function Streaming() {
       </section>
 
       {/* 5. SECTEURS & ADAPTABILITÉ (SPLIT STUDIO SHOWCASE) */}
-      <section className="py-20 md:py-28 bg-[#060913] border-t border-white/[0.06]">
+      <section className="relative z-10 py-20 md:py-28 border-t border-white/[0.1]">
         <div className="container">
-          <div className="rounded-[2.25rem] overflow-hidden bg-[#0b1222] border border-white/10 grid grid-cols-1 lg:grid-cols-12 items-stretch shadow-[0_30px_90px_-30px_rgba(0,0,0,0.9)]">
+          <div className="rounded-[2.25rem] overflow-hidden spatial-glass border border-white/20 grid grid-cols-1 lg:grid-cols-12 items-stretch">
             <div className="lg:col-span-6 p-8 sm:p-12 lg:p-16 flex flex-col justify-center">
               <div className="inline-flex items-center gap-2.5 text-teal-400 font-semibold text-xs uppercase tracking-[0.18em] mb-4">
                 <span className="w-6 h-[2px] bg-teal-400" />
@@ -721,14 +636,14 @@ export default function Streaming() {
       </section>
 
       {/* 6. CTA CONVERSION BANNER */}
-      <section className="pb-24 pt-6 bg-[#060913]">
+      <section className="relative z-10 pb-24 pt-6">
         <div className="container">
           <motion.div
             initial={{ opacity: 0, y: 28 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.6 }}
-            className="relative rounded-[2.25rem] p-10 md:p-16 lg:p-20 overflow-hidden bg-gradient-to-br from-[#0e1a36] via-[#0b1327] to-[#081b29] border border-sky-400/20 text-center flex flex-col items-center shadow-2xl"
+            className="relative rounded-[2.25rem] p-10 md:p-16 lg:p-20 overflow-hidden spatial-glass border border-white/20 text-center flex flex-col items-center"
           >
             <div
               aria-hidden="true"

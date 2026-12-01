@@ -6,14 +6,11 @@ import {
   query,
   orderBy,
   onSnapshot,
-  addDoc,
   updateDoc,
   doc,
   deleteDoc,
   setDoc,
-  getDoc,
   serverTimestamp,
-  writeBatch,
 } from 'firebase/firestore';
 import { signInWithPopup, GoogleAuthProvider, signOut } from 'firebase/auth';
 import { format, subDays, startOfDay, isSameDay } from 'date-fns';
@@ -34,7 +31,6 @@ import {
   AlertCircle,
   MessageSquare,
   RotateCcw,
-  Shield,
   XCircle,
   Reply,
   Inbox,
@@ -43,53 +39,21 @@ import {
   ChevronDown,
   Sun,
   Moon,
-  Bell,
   Users,
   BarChart3,
   Menu,
   X,
-  ArrowUpRight,
   CheckSquare,
   Download,
-  Calendar,
-  Bot,
-  Sparkles,
-  CalendarCheck2,
-  MapPin,
-  Loader2,
-  Check,
-  RefreshCw,
-  ShieldCheck,
-  BellRing,
-  Filter,
+  ArrowRight,
 } from 'lucide-react';
+import { motion, AnimatePresence } from 'motion/react';
 
 import QuoteDiscussion from '../components/QuoteDiscussion';
 import LampLogin from '../components/LampLogin';
-import AiMessageAgentPanel, {
-  AgentAppointmentRecord,
-  AiProposal,
-  handleFirestoreError,
-} from '../components/AiMessageAgentPanel';
-import {
-  buildWorkspaceGoogleProvider,
-  clearWorkspaceAccessToken,
-  connectGoogleWorkspace,
-  createWorkspaceCalendarEvent,
-  emitAdminNotification,
-  fetchWorkspaceCalendarEvents,
-  getWorkspaceAccessToken,
-  scanWorkspaceGmailMessages,
-  sendWorkspaceGmailReply,
-  setWorkspaceAccessToken,
-  subscribeWorkspaceAuthReset,
-  WorkspaceCalendarEvent,
-  WorkspaceGmailMessage,
-} from '../lib/workspaceAuth';
 
-type TabId = 'overview' | 'quotes' | 'messages' | 'appointments' | 'pages';
+type TabId = 'overview' | 'quotes' | 'messages' | 'pages';
 type StatusFilter = 'all' | 'new' | 'reviewed' | 'contacted' | 'closed';
-type AppointmentFilter = 'all' | 'scheduled' | 'confirmed' | 'completed' | 'cancelled';
 type ChartSeriesFilter = 'all' | 'quotes' | 'messages';
 
 interface QuoteItem {
@@ -110,48 +74,13 @@ interface MessageItem {
   subject: string;
   message: string;
   status: string;
-  aiReply?: string;
-  aiReplySubject?: string;
-  aiRepliedAt?: any;
-  appointmentId?: string;
-  gmailMessageId?: string;
-  gmailThreadId?: string;
-  gmailSentAt?: any;
   createdAt?: any;
 }
 
-interface AppointmentItem extends AgentAppointmentRecord {
-  createdAt?: any;
-}
-
-interface NotificationItem {
-  id: string;
-  type: 'appointment_created' | 'email_replied' | 'calendar_synced';
-  title: string;
-  description: string;
-  relatedId?: string;
-  linkUrl?: string;
-  read: boolean;
-  createdAt?: any;
-}
-
-type TriageCategory = 'client' | 'proposition' | 'emploi_stage';
-
-interface BatchTriageItem extends AiProposal {
-  messageId: string;
-  category: TriageCategory;
-  source?: 'firestore' | 'gmail';
-  clientName?: string;
-  clientEmail?: string;
-  originalSubject?: string;
-  gmailThreadId?: string;
-  rfcMessageId?: string;
-  isUnread?: boolean;
-}
-
-const PAGES_CONFIG: Record<string, { title: string; description: string; defaultContent: Record<string, string> }> = {
+const PAGES_CONFIG: Record<string, { title: string; route: string; description: string; defaultContent: Record<string, string> }> = {
   home: {
     title: 'Accueil',
+    route: '/',
     description: 'Textes principaux de la page d’accueil et blocs de services.',
     defaultContent: {
       heroBadge: 'Expertise Certifiée',
@@ -173,6 +102,7 @@ const PAGES_CONFIG: Record<string, { title: string; description: string; default
   },
   about: {
     title: 'À Propos',
+    route: '/about',
     description: 'Présentation de l’agence, mission, vision et salons technologiques.',
     defaultContent: {
       badge: "À propos d'Infotech Pro Sn",
@@ -208,6 +138,7 @@ const PAGES_CONFIG: Record<string, { title: string; description: string; default
   },
   services: {
     title: 'Services',
+    route: '/services',
     description: 'En-tête et présentation générale du catalogue de prestations.',
     defaultContent: {
       badge: 'Nos Services',
@@ -218,6 +149,7 @@ const PAGES_CONFIG: Record<string, { title: string; description: string; default
   },
   streaming: {
     title: 'Streaming & Média',
+    route: '/streaming',
     description: 'Offre de captation multicaméra, régie et diffusion broadcast.',
     defaultContent: {
       badge: 'Entreprise & Événementiel',
@@ -341,15 +273,20 @@ function SmoothBezierChart({
   const peakPoint = points[peakIdx];
 
   const yTicks = [0, Math.round(maxVal / 2), maxVal];
-  const gridStroke = isDark ? '#252c3d' : '#eef2f8';
-  const textFill = isDark ? '#64748b' : '#94a3b8';
+  const gridStroke = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.08)';
+  const textFill = isDark ? '#94a3b8' : '#64748b';
 
   return (
     <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-auto overflow-visible">
       <defs>
         <linearGradient id="royalBlueAreaGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#0ea5e9" stopOpacity="0.22" />
-          <stop offset="100%" stopColor="#0ea5e9" stopOpacity="0.01" />
+          <stop offset="0%" stopColor="#38bdf8" stopOpacity={isDark ? '0.32' : '0.24'} />
+          <stop offset="100%" stopColor="#38bdf8" stopOpacity="0.01" />
+        </linearGradient>
+        <linearGradient id="lineStrokeGrad" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="#0ea5e9" />
+          <stop offset="55%" stopColor="#38bdf8" />
+          <stop offset="100%" stopColor="#2dd4bf" />
         </linearGradient>
       </defs>
 
@@ -363,6 +300,7 @@ function SmoothBezierChart({
               x2={width - padRight}
               y2={y}
               stroke={gridStroke}
+              strokeDasharray={idx > 0 ? '3 4' : undefined}
               strokeWidth="1"
             />
             <text
@@ -371,7 +309,7 @@ function SmoothBezierChart({
               textAnchor="end"
               fill={textFill}
               fontSize="10"
-              className="tabular-nums"
+              className="font-mono tabular-nums"
             >
               {tick}
             </text>
@@ -384,24 +322,51 @@ function SmoothBezierChart({
         <path
           d={linePath}
           fill="none"
-          stroke="#0ea5e9"
+          stroke="url(#lineStrokeGrad)"
           strokeWidth="2.8"
           strokeLinecap="round"
         />
       )}
 
+      {/* Subtle nodes for active days */}
+      {points.map((pt, idx) =>
+        pt.val > 0 && idx !== peakIdx ? (
+          <circle
+            key={`node-${idx}`}
+            cx={pt.x}
+            cy={pt.y}
+            r="2.8"
+            fill="#38bdf8"
+            fillOpacity="0.75"
+          />
+        ) : null
+      )}
+
       {/* Active Peak Dot */}
       {peakPoint && (
         <g>
-          <circle cx={peakPoint.x} cy={peakPoint.y} r="8" fill="#0ea5e9" fillOpacity="0.18" />
+          <circle cx={peakPoint.x} cy={peakPoint.y} r="9" fill="#38bdf8" fillOpacity="0.2" />
           <circle
             cx={peakPoint.x}
             cy={peakPoint.y}
             r="4.5"
-            fill="#0ea5e9"
-            stroke={isDark ? '#181e2c' : '#ffffff'}
+            fill="#38bdf8"
+            stroke={isDark ? '#091529' : '#ffffff'}
             strokeWidth="2"
           />
+          {peakPoint.val > 0 && (
+            <text
+              x={peakPoint.x}
+              y={Math.max(peakPoint.y - 12, 11)}
+              textAnchor="middle"
+              fill={isDark ? '#e0f2fe' : '#0369a1'}
+              fontSize="10"
+              fontWeight="600"
+              className="font-mono tabular-nums"
+            >
+              {peakPoint.val}
+            </text>
+          )}
         </g>
       )}
 
@@ -417,7 +382,7 @@ function SmoothBezierChart({
               textAnchor={i === 0 ? 'start' : i === points.length - 1 ? 'end' : 'middle'}
               fill={textFill}
               fontSize="10"
-              className="tabular-nums"
+              className="font-mono tabular-nums"
             >
               {labels[i]}
             </text>
@@ -432,53 +397,25 @@ export default function Admin() {
   const [user, setUser] = useState(auth.currentUser);
   const [quotes, setQuotes] = useState<QuoteItem[]>([]);
   const [messages, setMessages] = useState<MessageItem[]>([]);
-  const [appointments, setAppointments] = useState<AppointmentItem[]>([]);
-  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [isLoadingData, setIsLoadingData] = useState(true);
   const [activeTab, setActiveTab] = useState<TabId>('overview');
-  const [isDark, setIsDark] = useState(false); // White-themed design by default matching the Reel
+  const [isDark, setIsDark] = useState(true); // Unified Oceanic Spatial Glass default
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [pagesMenuOpen, setPagesMenuOpen] = useState(false);
-  const [showNotificationsPanel, setShowNotificationsPanel] = useState(false);
   const [error, setError] = useState('');
-
-  // Google Workspace (Gmail + Calendar) State (in-memory token only)
-  const [workspaceToken, setWorkspaceToken] = useState<string | null>(() => getWorkspaceAccessToken());
-  const [calendarEvents, setCalendarEvents] = useState<WorkspaceCalendarEvent[]>([]);
-  const [unreadGmail, setUnreadGmail] = useState<WorkspaceGmailMessage[]>([]);
-  const [isSyncingWorkspace, setIsSyncingWorkspace] = useState(false);
-  const [desktopNotificationsEnabled, setDesktopNotificationsEnabled] = useState<boolean>(
-    () => typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted'
-  );
 
   // Filtering & selection state
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
-  const [appointmentFilter, setAppointmentFilter] = useState<AppointmentFilter>('all');
   const [overviewStatusFilter, setOverviewStatusFilter] = useState<'all' | 'new' | 'reviewed' | 'closed'>('all');
   const [chartFilter, setChartFilter] = useState<ChartSeriesFilter>('all');
   const [selectedQuoteId, setSelectedQuoteId] = useState<string | null>(null);
   const [selectedMessageId, setSelectedMessageId] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<{
-    collection: 'quotes' | 'messages' | 'appointments';
+    collection: 'quotes' | 'messages';
     id: string;
     label: string;
   } | null>(null);
-
-  // Batch AI Triage, Full-Inbox Newsletter Filtering & Confirmation state
-  const [isBatchTriaging, setIsBatchTriaging] = useState(false);
-  const [batchProposals, setBatchProposals] = useState<BatchTriageItem[]>([]);
-  const [triageCategoryFilter, setTriageCategoryFilter] = useState<'all' | TriageCategory>('all');
-  const [includeProcessedInScan, setIncludeProcessedInScan] = useState(false);
-  const [hasCompletedScan, setHasCompletedScan] = useState(false);
-  const [gmailScanStats, setGmailScanStats] = useState({
-    scannedCount: 0,
-    excludedHeadersCount: 0,
-    excludedAiCount: 0,
-    totalAnalyzed: 0,
-  });
-  const [approvingBatchId, setApprovingBatchId] = useState<string | null>(null);
-  const [pendingBatchConfirm, setPendingBatchConfirm] = useState<BatchTriageItem[] | null>(null);
 
   // CMS State
   const [selectedPage, setSelectedPage] = useState<string>('home');
@@ -492,17 +429,10 @@ export default function Admin() {
       setUser(currentUser);
       if (!currentUser) {
         setIsLoadingData(false);
-        setWorkspaceToken(null);
       }
-    });
-    const unsubReset = subscribeWorkspaceAuthReset(() => {
-      setWorkspaceToken(null);
-      setCalendarEvents([]);
-      setUnreadGmail([]);
     });
     return () => {
       unsubAuth();
-      unsubReset();
     };
   }, []);
 
@@ -538,124 +468,58 @@ export default function Admin() {
       }
     );
 
-    const qAppointments = query(collection(db, 'appointments'), orderBy('date', 'asc'));
-    const unsubAppointments = onSnapshot(
-      qAppointments,
-      (snapshot) => {
-        const list = snapshot.docs.map((d) => ({
-          id: d.id,
-          ...(d.data() as Omit<AppointmentItem, 'id'>),
-        }));
-        setAppointments(list);
-      },
-      (err) => {
-        console.error('Appointments listener error:', err);
-      }
-    );
-
-    const qNotifications = query(collection(db, 'notifications'), orderBy('createdAt', 'desc'));
-    const unsubNotifications = onSnapshot(
-      qNotifications,
-      (snapshot) => {
-        const list = snapshot.docs.map((d) => ({
-          id: d.id,
-          ...(d.data() as Omit<NotificationItem, 'id'>),
-        }));
-        setNotifications(list);
-      },
-      (err) => {
-        console.error('Notifications listener error:', err);
-      }
-    );
-
     return () => {
       unsubQuotes();
       unsubMessages();
-      unsubAppointments();
-      unsubNotifications();
     };
   }, [user]);
-
-  const syncWorkspaceData = async (tokenOverride?: string | null) => {
-    const activeToken = tokenOverride || workspaceToken;
-    if (!activeToken) return;
-    setIsSyncingWorkspace(true);
-    try {
-      const [events, gmailScan] = await Promise.all([
-        fetchWorkspaceCalendarEvents(activeToken),
-        scanWorkspaceGmailMessages(activeToken, true),
-      ]);
-      setCalendarEvents(events);
-      setUnreadGmail(gmailScan.messages);
-      setGmailScanStats((prev) => ({
-        ...prev,
-        scannedCount: gmailScan.scannedCount,
-        excludedHeadersCount: gmailScan.excludedHeadersCount,
-      }));
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Session Google Workspace expirée.';
-      if (msg.toLowerCase().includes('401') || msg.toLowerCase().includes('credential')) {
-        clearWorkspaceAccessToken();
-        setWorkspaceToken(null);
-      }
-      toast.error(msg);
-    } finally {
-      setIsSyncingWorkspace(false);
-    }
-  };
-
-  useEffect(() => {
-    if (workspaceToken) {
-      void syncWorkspaceData(workspaceToken);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [workspaceToken]);
 
   useEffect(() => {
     if (!user || activeTab !== 'pages') return;
 
-    const loadPage = async () => {
-      setIsLoadingPage(true);
-      const defaults = PAGES_CONFIG[selectedPage].defaultContent;
-      try {
-        const docSnap = await getDoc(doc(db, 'pages', selectedPage));
+    const defaults = PAGES_CONFIG[selectedPage]?.defaultContent || {};
+    setIsLoadingPage(true);
+    setPageData(defaults);
+    setInitialPageData(defaults);
+
+    let settled = false;
+    const docRef = doc(db, 'pages', selectedPage);
+    const unsubscribe = onSnapshot(
+      docRef,
+      (docSnap) => {
+        let merged = defaults;
         if (docSnap.exists() && docSnap.data().content) {
           try {
             const parsed = JSON.parse(docSnap.data().content);
-            const merged = { ...defaults, ...parsed };
-            setPageData(merged);
-            setInitialPageData(merged);
+            merged = { ...defaults, ...parsed };
           } catch {
-            setPageData(defaults);
-            setInitialPageData(defaults);
+            merged = defaults;
           }
-        } else {
-          setPageData(defaults);
-          setInitialPageData(defaults);
         }
-      } catch (err) {
-        console.error(err);
-        setPageData(defaults);
-        setInitialPageData(defaults);
-        toast.error('Impossible de charger les données de cette page.');
-      } finally {
+        if (!settled) {
+          settled = true;
+          setPageData(merged);
+          setInitialPageData(merged);
+          setIsLoadingPage(false);
+        }
+      },
+      (err) => {
+        console.error('CMS page load error:', err);
         setIsLoadingPage(false);
+        if ((err as { code?: string })?.code === 'permission-denied') {
+          toast.error('Permissions Firestore insuffisantes pour charger cette page.');
+        }
       }
-    };
+    );
 
-    loadPage();
+    return () => unsubscribe();
   }, [user, activeTab, selectedPage]);
 
   const handleLogin = async () => {
     try {
       setError('');
-      const provider = buildWorkspaceGoogleProvider();
-      const result = await signInWithPopup(auth, provider);
-      const credential = GoogleAuthProvider.credentialFromResult(result);
-      if (credential?.accessToken) {
-        setWorkspaceAccessToken(credential.accessToken);
-        setWorkspaceToken(credential.accessToken);
-      }
+      const provider = new GoogleAuthProvider();
+      await signInWithPopup(auth, provider);
     } catch (err: any) {
       console.error(err);
       if (err?.code === 'auth/unauthorized-domain') {
@@ -668,48 +532,8 @@ export default function Admin() {
     }
   };
 
-  const handleConnectWorkspace = async () => {
-    try {
-      const { accessToken } = await connectGoogleWorkspace();
-      setWorkspaceToken(accessToken);
-      toast.success('Gmail & Google Calendar connectés !');
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Connexion Google Workspace annulée.';
-      toast.error(msg);
-    }
-  };
-
-  const handleEnableDesktopNotifications = async () => {
-    if (typeof window === 'undefined' || !('Notification' in window)) {
-      toast.error('Notifications navigateur non prises en charge.');
-      return;
-    }
-    const perm = await Notification.requestPermission();
-    setDesktopNotificationsEnabled(perm === 'granted');
-    if (perm === 'granted') {
-      toast.success('Alertes bureau activées !');
-    } else {
-      toast.error('Permission refusée pour les alertes bureau.');
-    }
-  };
-
-  const markAllNotificationsRead = async () => {
-    const unreadNotifs = notifications.filter((n) => !n.read);
-    if (unreadNotifs.length === 0) return;
-    try {
-      const batch = writeBatch(db);
-      unreadNotifs.forEach((n) => {
-        batch.update(doc(db, 'notifications', n.id), { read: true });
-      });
-      await batch.commit();
-      toast.success('Notifications marquées comme lues');
-    } catch (err) {
-      handleFirestoreError(err, 'update', 'notifications');
-    }
-  };
-
   const handleStatusChange = async (
-    collectionName: 'quotes' | 'messages' | 'appointments',
+    collectionName: 'quotes' | 'messages',
     id: string,
     newStatus: string
   ) => {
@@ -719,353 +543,6 @@ export default function Admin() {
     } catch (err) {
       console.error(err);
       toast.error('Impossible de mettre à jour le statut');
-    }
-  };
-
-  const handleBatchAiTriage = async () => {
-    setIsBatchTriaging(true);
-    try {
-      // Refresh full Workspace Gmail inbox (read + unread, headers pre-filtered) & Calendar
-      let liveEvents = calendarEvents;
-      let liveGmail = unreadGmail;
-      let scannedCount = gmailScanStats.scannedCount;
-      let excludedHeadersCount = gmailScanStats.excludedHeadersCount;
-
-      if (workspaceToken) {
-        const [ev, gmScan] = await Promise.all([
-          fetchWorkspaceCalendarEvents(workspaceToken),
-          scanWorkspaceGmailMessages(workspaceToken, true),
-        ]);
-        liveEvents = ev;
-        liveGmail = gmScan.messages;
-        scannedCount = gmScan.scannedCount;
-        excludedHeadersCount = gmScan.excludedHeadersCount;
-        setCalendarEvents(ev);
-        setUnreadGmail(gmScan.messages);
-      }
-
-      const firestoreCandidates = messages
-        .filter((m) =>
-          includeProcessedInScan ? m.status !== 'closed' : m.status === 'new' && !m.appointmentId
-        )
-        .map((m) => ({
-          id: m.id,
-          name: m.name,
-          email: m.email,
-          subject: m.subject,
-          message: m.message,
-          source: 'firestore' as const,
-          isUnread: m.status === 'new',
-        }));
-
-      const processedGmailIds = new Set(
-        messages.map((m) => m.gmailMessageId).filter(Boolean) as string[]
-      );
-
-      const gmailCandidates = liveGmail
-        .filter(
-          (g) =>
-            (includeProcessedInScan || !processedGmailIds.has(g.gmailMessageId)) &&
-            g.fromEmail.toLowerCase() !== (user?.email || '').toLowerCase()
-        )
-        .map((g) => ({
-          id: `gmail_${g.gmailMessageId}`,
-          name: g.fromName,
-          email: g.fromEmail,
-          subject: g.subject,
-          message: g.body || g.snippet,
-          source: 'gmail' as const,
-          gmailThreadId: g.threadId,
-          rfcMessageId: g.rfcMessageId,
-          isUnread: g.isUnread,
-        }));
-
-      const combinedInput = [...gmailCandidates, ...firestoreCandidates].slice(0, 15);
-      if (combinedInput.length === 0) {
-        setGmailScanStats({
-          scannedCount,
-          excludedHeadersCount,
-          excludedAiCount: 0,
-          totalAnalyzed: 0,
-        });
-        setHasCompletedScan(true);
-        setBatchProposals([]);
-        toast(
-          workspaceToken
-            ? `${scannedCount} e-mail(s) scanné(s) · ${excludedHeadersCount} newsletter(s) exclue(s) · aucun nouveau message client/proposition/stage.`
-            : 'Aucun nouveau message client à traiter.'
-        );
-        setIsBatchTriaging(false);
-        return;
-      }
-
-      const mergedBusySlots = [
-        ...appointments
-          .filter((a) => a.status !== 'cancelled')
-          .map((a) => ({
-            date: a.date,
-            time: a.time,
-            durationMinutes: a.durationMinutes,
-            title: a.title,
-            status: a.status,
-          })),
-        ...liveEvents.map((ev) => ({
-          date: ev.date,
-          time: ev.time,
-          durationMinutes: ev.durationMinutes,
-          title: `[Google Calendar] ${ev.summary}`,
-          status: 'confirmed',
-        })),
-      ];
-
-      const response = await fetch('/api/ai/batch-triage', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          messages: combinedInput.map((item) => ({
-            id: item.id,
-            name: item.name,
-            email: item.email,
-            subject: item.subject,
-            message: item.message,
-          })),
-          existingAppointments: mergedBusySlots,
-          currentDateIso: new Date().toISOString(),
-        }),
-      });
-
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.error || "Erreur lors de l'analyse groupée.");
-      }
-
-      const excludedAiCount = typeof data.excludedAiCount === 'number' ? data.excludedAiCount : 0;
-      const totalAnalyzed = typeof data.totalAnalyzed === 'number' ? data.totalAnalyzed : combinedInput.length;
-
-      const results: BatchTriageItem[] = (Array.isArray(data.results) ? data.results : []).map(
-        (res: AiProposal & { messageId: string; category?: string }) => {
-          const matched = combinedInput.find((c) => c.id === res.messageId);
-          const validCat: TriageCategory =
-            res.category === 'proposition' || res.category === 'emploi_stage'
-              ? res.category
-              : 'client';
-          return {
-            ...res,
-            category: validCat,
-            source: matched?.source || 'firestore',
-            clientName: matched?.name || 'Client',
-            clientEmail: matched?.email || '',
-            originalSubject: matched?.subject || '',
-            gmailThreadId: matched?.gmailThreadId,
-            rfcMessageId: matched?.rfcMessageId,
-            isUnread: matched?.isUnread,
-          };
-        }
-      );
-
-      setGmailScanStats({
-        scannedCount,
-        excludedHeadersCount,
-        excludedAiCount,
-        totalAnalyzed,
-      });
-      setHasCompletedScan(true);
-      setTriageCategoryFilter('all');
-      setBatchProposals(results);
-
-      const totalExcluded = excludedHeadersCount + excludedAiCount;
-      toast.success(
-        `${results.length} message(s) retenu(s) (Clients, Propositions, Stages/Emplois) · ${totalExcluded} newsletter(s)/auto exclu(s)`
-      );
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Impossible d'exécuter le triage IA.";
-      toast.error(msg);
-    } finally {
-      setIsBatchTriaging(false);
-    }
-  };
-
-  const requestBatchApprove = (items: BatchTriageItem[]) => {
-    if (items.length === 0) return;
-    if (workspaceToken) {
-      // Mandatory user confirmation dialog before mutating Gmail / Google Calendar
-      setPendingBatchConfirm(items);
-    } else {
-      void executeBatchProposals(items);
-    }
-  };
-
-  const executeBatchProposals = async (items: BatchTriageItem[]) => {
-    setPendingBatchConfirm(null);
-    for (const proposal of items) {
-      await approveBatchProposal(proposal);
-    }
-    if (workspaceToken) {
-      void syncWorkspaceData();
-    }
-  };
-
-  const approveBatchProposal = async (proposal: BatchTriageItem) => {
-    const isFromGmail = proposal.source === 'gmail' || proposal.messageId.startsWith('gmail_');
-    const targetMsg = !isFromGmail ? messages.find((m) => m.id === proposal.messageId) : undefined;
-    const clientName = targetMsg?.name || proposal.clientName || 'Client';
-    const clientEmail = targetMsg?.email || proposal.clientEmail || '';
-    const originalSubject = targetMsg?.subject || proposal.originalSubject || 'Votre demande';
-
-    setApprovingBatchId(proposal.messageId);
-    try {
-      let appointmentId: string | undefined;
-      let googleEventId: string | undefined;
-      let googleCalendarLink: string | undefined;
-
-      // 1. Schedule on Google Calendar + Firestore if proposed
-      if (proposal.appointment?.shouldSchedule) {
-        if (workspaceToken) {
-          const calRes = await createWorkspaceCalendarEvent(workspaceToken, {
-            summary: proposal.appointment.title || `RDV — ${clientName}`,
-            description: `Client: ${clientName} (${clientEmail})\nService: ${proposal.detectedService}\n\n${proposal.appointment.notes || ''}`,
-            location: proposal.appointment.location || 'Saly / Petite Côte',
-            date: proposal.appointment.date,
-            time: proposal.appointment.time,
-            durationMinutes: Math.min(480, Math.max(15, Number(proposal.appointment.durationMinutes) || 60)),
-            attendeeEmail: clientEmail,
-          });
-          googleEventId = calRes.id;
-          googleCalendarLink = calRes.htmlLink || '';
-        }
-
-        const aptPayload: Record<string, unknown> = {
-          clientName: clientName.slice(0, 160),
-          clientEmail: (clientEmail || 'client@infotechpro.sn').slice(0, 160),
-          title: (proposal.appointment.title || `RDV — ${clientName}`).slice(0, 200),
-          serviceType: (proposal.appointment.serviceType || proposal.detectedService || 'IT').slice(0, 120),
-          date: proposal.appointment.date,
-          time: proposal.appointment.time,
-          durationMinutes: Math.min(480, Math.max(15, Number(proposal.appointment.durationMinutes) || 60)),
-          meetingType: (proposal.appointment.meetingType || 'sur-site').slice(0, 100),
-          location: (proposal.appointment.location || 'Saly / Petite Côte').slice(0, 200),
-          notes: (proposal.appointment.notes || '').slice(0, 2000),
-          status: googleEventId ? 'confirmed' : 'scheduled',
-          createdByAi: true,
-          createdAt: serverTimestamp(),
-        };
-        if (targetMsg?.id) aptPayload.sourceMessageId = targetMsg.id;
-        if (googleEventId) aptPayload.googleEventId = googleEventId.slice(0, 256);
-        if (googleCalendarLink) aptPayload.googleCalendarLink = googleCalendarLink.slice(0, 500);
-
-        try {
-          const aptRef = await addDoc(collection(db, 'appointments'), aptPayload);
-          appointmentId = aptRef.id;
-        } catch (err) {
-          handleFirestoreError(err, 'create', 'appointments');
-        }
-
-        await emitAdminNotification({
-          type: 'appointment_created',
-          title: `Rendez-vous fixé : ${proposal.appointment.title || clientName}`,
-          description: `${proposal.appointment.date} à ${proposal.appointment.time} (${proposal.appointment.durationMinutes} min) · ${
-            googleEventId ? 'Synchronisé Google Calendar' : 'Agenda Admin'
-          }`,
-          relatedId: appointmentId,
-          linkUrl: googleCalendarLink,
-          accessToken: workspaceToken,
-        });
-      }
-
-      // 2. Send email reply via Gmail if connected, else Firestore mail queue
-      let sentGmailId: string | undefined;
-      if (workspaceToken && clientEmail) {
-        const gmailRes = await sendWorkspaceGmailReply(workspaceToken, {
-          to: clientEmail,
-          subject: proposal.suggestedSubject || `RE: ${originalSubject}`,
-          body: proposal.replyDraft,
-          threadId: proposal.gmailThreadId || targetMsg?.gmailThreadId,
-          inReplyTo: proposal.rfcMessageId,
-        });
-        sentGmailId = gmailRes.id;
-
-        await emitAdminNotification({
-          type: 'email_replied',
-          title: `E-mail répondu à ${clientName}`,
-          description: `Objet : ${proposal.suggestedSubject} · Envoyé automatiquement via Gmail (${clientEmail})`,
-          relatedId: targetMsg?.id || sentGmailId,
-        });
-      } else if (clientEmail) {
-        try {
-          const safeReply = proposal.replyDraft
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/\n/g, '<br />');
-          await addDoc(collection(db, 'mail'), {
-            to: clientEmail.slice(0, 160),
-            message: {
-              subject: (proposal.suggestedSubject || `RE: ${originalSubject}`).slice(0, 300),
-              html: `<div style="font-family:Inter,Arial,sans-serif;line-height:1.6;"><p>${safeReply}</p></div>`,
-            },
-          });
-        } catch (err) {
-          handleFirestoreError(err, 'create', 'mail');
-        }
-
-        await emitAdminNotification({
-          type: 'email_replied',
-          title: `Réponse enregistrée pour ${clientName}`,
-          description: `Objet : ${proposal.suggestedSubject} · ${clientEmail}`,
-          relatedId: targetMsg?.id,
-        });
-      }
-
-      // 3. Persist message trace in Firestore
-      if (targetMsg) {
-        const updatePayload: Record<string, unknown> = {
-          aiReply: (proposal.replyDraft || '').slice(0, 6000),
-          aiReplySubject: (proposal.suggestedSubject || `RE: ${originalSubject}`).slice(0, 300),
-          aiRepliedAt: serverTimestamp(),
-          status: 'contacted',
-        };
-        if (appointmentId) updatePayload.appointmentId = appointmentId;
-        if (sentGmailId) {
-          updatePayload.gmailMessageId = sentGmailId.slice(0, 200);
-          updatePayload.gmailSentAt = serverTimestamp();
-        }
-        try {
-          await updateDoc(doc(db, 'messages', targetMsg.id), updatePayload);
-        } catch (err) {
-          handleFirestoreError(err, 'update', `messages/${targetMsg.id}`);
-        }
-      } else if (isFromGmail) {
-        // Save processed Gmail email summary to messages so it isn't re-processed
-        const rawGmailId = proposal.messageId.replace(/^gmail_/, '');
-        const newMsgPayload: Record<string, unknown> = {
-          name: clientName.slice(0, 200),
-          email: clientEmail.slice(0, 200),
-          subject: originalSubject.slice(0, 300),
-          message: `E-mail reçu dans Gmail (${proposal.analysisSummary})`.slice(0, 5000),
-          createdAt: serverTimestamp(),
-          status: 'contacted',
-          aiReply: (proposal.replyDraft || '').slice(0, 6000),
-          aiReplySubject: (proposal.suggestedSubject || `RE: ${originalSubject}`).slice(0, 300),
-          aiRepliedAt: serverTimestamp(),
-          gmailMessageId: rawGmailId.slice(0, 200),
-        };
-        if (appointmentId) newMsgPayload.appointmentId = appointmentId;
-        if (proposal.gmailThreadId) newMsgPayload.gmailThreadId = proposal.gmailThreadId.slice(0, 200);
-        if (sentGmailId) newMsgPayload.gmailSentAt = serverTimestamp();
-
-        try {
-          await addDoc(collection(db, 'messages'), newMsgPayload);
-        } catch (err) {
-          handleFirestoreError(err, 'create', 'messages');
-        }
-      }
-
-      setBatchProposals((prev) => prev.filter((p) => p.messageId !== proposal.messageId));
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Impossible de valider cette proposition.';
-      toast.error(msg);
-    } finally {
-      setApprovingBatchId(null);
     }
   };
 
@@ -1117,28 +594,6 @@ export default function Admin() {
   // Real computed metrics
   const newQuotesCount = useMemo(() => quotes.filter((q) => q.status === 'new').length, [quotes]);
   const newMessagesCount = useMemo(() => messages.filter((m) => m.status === 'new').length, [messages]);
-  const upcomingAppointmentsCount = useMemo(
-    () => appointments.filter((a) => a.status === 'scheduled' || a.status === 'confirmed').length,
-    [appointments]
-  );
-  const aiAppointmentsCount = useMemo(
-    () => appointments.filter((a) => a.createdByAi).length,
-    [appointments]
-  );
-  const filteredAppointments = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return appointments.filter((apt) => {
-      if (appointmentFilter !== 'all' && apt.status !== appointmentFilter) return false;
-      if (!q) return true;
-      return (
-        apt.clientName?.toLowerCase().includes(q) ||
-        apt.clientEmail?.toLowerCase().includes(q) ||
-        apt.title?.toLowerCase().includes(q) ||
-        apt.serviceType?.toLowerCase().includes(q) ||
-        apt.location?.toLowerCase().includes(q)
-      );
-    });
-  }, [appointments, appointmentFilter, searchQuery]);
   const totalRequests = quotes.length + messages.length;
   const totalClosed = useMemo(
     () => quotes.filter((q) => q.status === 'closed').length + messages.filter((m) => m.status === 'closed').length,
@@ -1328,53 +783,74 @@ export default function Admin() {
       case 'new':
         return {
           label: 'Non traité',
-          textClass: isDark ? 'text-rose-400' : 'text-rose-600',
-          icon: <AlertCircle size={14} className={isDark ? 'text-rose-400 shrink-0' : 'text-rose-600 shrink-0'} />,
+          textClass: isDark ? 'text-rose-300' : 'text-rose-700',
+          pillClass: isDark
+            ? 'bg-rose-500/15 border-rose-400/25 text-rose-200'
+            : 'bg-rose-50 border-rose-200 text-rose-700',
+          icon: <AlertCircle size={13} className={isDark ? 'text-rose-300 shrink-0' : 'text-rose-600 shrink-0'} />,
         };
       case 'reviewed':
         return {
           label: 'En cours',
-          textClass: isDark ? 'text-amber-400' : 'text-amber-600',
-          icon: <Clock size={14} className={isDark ? 'text-amber-400 shrink-0' : 'text-amber-600 shrink-0'} />,
+          textClass: isDark ? 'text-amber-300' : 'text-amber-700',
+          pillClass: isDark
+            ? 'bg-amber-500/15 border-amber-400/25 text-amber-200'
+            : 'bg-amber-50 border-amber-200 text-amber-700',
+          icon: <Clock size={13} className={isDark ? 'text-amber-300 shrink-0' : 'text-amber-600 shrink-0'} />,
         };
       case 'contacted':
         return {
           label: 'En attente',
-          textClass: isDark ? 'text-sky-400' : 'text-blue-600',
-          icon: <Mail size={14} className={isDark ? 'text-sky-400 shrink-0' : 'text-blue-600 shrink-0'} />,
+          textClass: isDark ? 'text-sky-300' : 'text-sky-700',
+          pillClass: isDark
+            ? 'bg-sky-500/15 border-sky-400/25 text-sky-200'
+            : 'bg-sky-50 border-sky-200 text-sky-700',
+          icon: <Mail size={13} className={isDark ? 'text-sky-300 shrink-0' : 'text-sky-600 shrink-0'} />,
         };
       case 'closed':
         return {
           label: 'Traité',
-          textClass: isDark ? 'text-emerald-400' : 'text-emerald-600',
-          icon: <CheckCircle2 size={14} className={isDark ? 'text-emerald-400 shrink-0' : 'text-emerald-600 shrink-0'} />,
+          textClass: isDark ? 'text-emerald-300' : 'text-emerald-700',
+          pillClass: isDark
+            ? 'bg-emerald-500/15 border-emerald-400/25 text-emerald-200'
+            : 'bg-emerald-50 border-emerald-200 text-emerald-700',
+          icon: <CheckCircle2 size={13} className={isDark ? 'text-emerald-300 shrink-0' : 'text-emerald-600 shrink-0'} />,
         };
       default:
         return {
           label: status,
-          textClass: isDark ? 'text-slate-400' : 'text-slate-600',
-          icon: <Clock size={14} className="shrink-0" />,
+          textClass: isDark ? 'text-slate-300' : 'text-slate-600',
+          pillClass: isDark
+            ? 'bg-white/10 border-white/15 text-slate-200'
+            : 'bg-slate-100 border-slate-200 text-slate-700',
+          icon: <Clock size={13} className="shrink-0" />,
         };
     }
   };
 
-  // Glossy Frosted Glass Tokens (Aqua Glass default + Midnight Glass dark mode)
+  // Unified Modern Oceanic Spatial Glass Tokens (Midnight Glass + Aqua Glass modes)
   const t = isDark
     ? {
-        shell:
-          'relative bg-gradient-to-br from-[#060b14] via-[#0c1a2e] to-[#050811] text-slate-100',
+        shell: 'relative page-glass-backdrop text-slate-100',
         sidebar:
-          'bg-white/[0.06] backdrop-blur-2xl border-white/15 shadow-[inset_-1px_0_0_rgba(255,255,255,0.12)]',
-        card:
-          'bg-white/[0.08] backdrop-blur-2xl border-white/18 shadow-[0_20px_50px_-14px_rgba(0,0,0,0.6),inset_0_1px_1px_rgba(255,255,255,0.22)]',
-        subSurface: 'bg-white/[0.06] backdrop-blur-xl border-white/15',
+          'bg-[#071122]/75 backdrop-blur-2xl border-white/12 shadow-[inset_-1px_0_0_rgba(255,255,255,0.08)]',
+        card: 'spatial-glass border-white/15',
+        subSurface: 'spatial-glass-subtle border-white/12',
         input:
-          'bg-white/[0.08] backdrop-blur-xl border-white/20 text-white placeholder:text-slate-400',
+          'bg-white/[0.06] backdrop-blur-xl border-white/15 text-white placeholder:text-slate-400',
+        option: 'bg-[#0b172c] text-white',
         heading: 'text-white',
-        muted: 'text-slate-300/80',
-        divider: 'border-white/12',
+        muted: 'text-slate-300/75',
+        divider: 'border-white/10',
         rowHover: 'hover:bg-white/[0.06]',
-        navIdle: 'text-slate-300/85 hover:text-white hover:bg-white/[0.08]',
+        navIdle: 'text-slate-300/80 hover:text-white hover:bg-white/[0.06]',
+        primaryBtn:
+          'bg-white text-slate-950 hover:bg-sky-100 shadow-[0_10px_24px_-6px_rgba(56,189,248,0.3)]',
+        accentBtn:
+          'bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold shadow-[0_8px_20px_-6px_rgba(56,189,248,0.4)]',
+        pillHover: 'hover:text-white',
+        selectedText: 'text-sky-300',
+        selectedBg: 'bg-sky-400/12 border-l-2 border-l-sky-400',
       }
     : {
         shell:
@@ -1382,15 +858,23 @@ export default function Admin() {
         sidebar:
           'bg-white/[0.08] backdrop-blur-2xl border-white/20 shadow-[inset_-1px_0_0_rgba(255,255,255,0.18)]',
         card:
-          'bg-white/68 backdrop-blur-2xl border-white/75 shadow-[0_18px_42px_-12px_rgba(6,38,52,0.28),inset_0_1px_1px_rgba(255,255,255,0.95)]',
-        subSurface: 'bg-white/55 backdrop-blur-xl border-white/70',
+          'bg-white/75 backdrop-blur-2xl border-white/80 shadow-[0_18px_42px_-12px_rgba(6,38,52,0.22),inset_0_1px_1px_rgba(255,255,255,0.95)]',
+        subSurface: 'bg-white/60 backdrop-blur-xl border-white/75',
         input:
-          'bg-white/75 backdrop-blur-xl border-white/80 text-slate-900 placeholder:text-slate-500',
+          'bg-white/80 backdrop-blur-xl border-white/85 text-slate-900 placeholder:text-slate-500',
+        option: 'bg-white text-slate-900',
         heading: 'text-slate-900',
         muted: 'text-slate-600',
         divider: 'border-slate-900/10',
-        rowHover: 'hover:bg-white/50',
+        rowHover: 'hover:bg-white/55',
         navIdle: 'text-cyan-50/85 hover:text-white hover:bg-white/[0.12]',
+        primaryBtn:
+          'bg-slate-900 hover:bg-slate-800 text-white shadow-[0_10px_24px_-6px_rgba(15,23,42,0.45)]',
+        accentBtn:
+          'bg-sky-600 hover:bg-sky-500 text-white font-semibold shadow-sm shadow-sky-500/20',
+        pillHover: 'hover:text-slate-900',
+        selectedText: 'text-sky-700',
+        selectedBg: 'bg-sky-50/90 border-l-2 border-l-sky-600',
       };
 
   // Unauthenticated view
@@ -1445,12 +929,6 @@ export default function Admin() {
       items: [
         { id: 'quotes', label: 'Demandes de devis', icon: <Briefcase size={16} />, badge: newQuotesCount },
         { id: 'messages', label: 'Messages clients', icon: <Mail size={16} />, badge: newMessagesCount },
-        {
-          id: 'appointments',
-          label: 'Rendez-vous IA',
-          icon: <Calendar size={16} />,
-          badge: upcomingAppointmentsCount,
-        },
       ],
     },
     {
@@ -1470,11 +948,7 @@ export default function Admin() {
     },
     messages: {
       title: 'Messages clients',
-      subtitle: 'Boîte de réception directe avec Agent IA de réponse & prise de rendez-vous.',
-    },
-    appointments: {
-      title: 'Rendez-vous & Agent IA',
-      subtitle: 'Agenda des interventions planifiées automatiquement depuis vos messages clients.',
+      subtitle: 'Consultez et traitez les messages envoyés depuis le formulaire de contact.',
     },
     pages: {
       title: 'Contenu CMS',
@@ -1487,53 +961,66 @@ export default function Admin() {
       {/* Ambient Glossy Radial Depth Orbs behind Glass Surfaces */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed -top-24 left-1/4 w-[560px] h-[560px] rounded-full bg-cyan-400/20 blur-[140px]"
+        className="pointer-events-none fixed -top-32 left-1/4 w-[620px] h-[620px] rounded-full bg-sky-500/15 blur-[150px]"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed bottom-0 right-1/5 w-[520px] h-[520px] rounded-full bg-sky-300/20 blur-[140px]"
+        className="pointer-events-none fixed bottom-0 right-1/6 w-[540px] h-[540px] rounded-full bg-teal-400/12 blur-[150px]"
       />
 
       {/* Delete confirmation modal */}
-      {pendingDelete && (
-        <div className="fixed inset-0 z-50 bg-slate-950/55 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className={`border rounded-2xl max-w-sm w-full p-6 shadow-2xl ${t.card}`}>
-            <h3 className={`text-base font-bold mb-2 ${t.heading}`}>Confirmer la suppression</h3>
-            <p className={`text-sm mb-6 ${t.muted}`}>
-              Voulez-vous supprimer définitivement{' '}
-              <span className={`font-semibold ${t.heading}`}>{pendingDelete.label}</span> ? Cette action est irréversible.
-            </p>
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setPendingDelete(null)}
-                className={`px-4 py-2 text-sm font-medium rounded-xl border transition-colors whitespace-nowrap cursor-pointer ${t.subSurface} ${t.heading}`}
-              >
-                Annuler
-              </button>
-              <button
-                type="button"
-                onClick={confirmDelete}
-                className="px-4 py-2 text-sm font-medium text-white bg-rose-600 hover:bg-rose-500 rounded-xl transition-colors whitespace-nowrap cursor-pointer"
-              >
-                Supprimer
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <AnimatePresence>
+        {pendingDelete && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-md flex items-center justify-center p-4"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.94, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 8 }}
+              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+              className={`border rounded-2xl max-w-sm w-full p-6 shadow-2xl ${t.card}`}
+            >
+              <h3 className={`text-base font-bold mb-2 ${t.heading}`}>Confirmer la suppression</h3>
+              <p className={`text-sm mb-6 leading-relaxed ${t.muted}`}>
+                Voulez-vous supprimer définitivement{' '}
+                <span className={`font-semibold ${t.heading}`}>{pendingDelete.label}</span> ? Cette action est irréversible.
+              </p>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPendingDelete(null)}
+                  className={`px-4 py-2 text-sm font-medium rounded-xl border transition-colors whitespace-nowrap cursor-pointer ${t.subSurface} ${t.heading}`}
+                >
+                  Annuler
+                </button>
+                <button
+                  type="button"
+                  onClick={confirmDelete}
+                  className="px-4 py-2 text-sm font-semibold text-white bg-rose-600 hover:bg-rose-500 rounded-xl transition-colors whitespace-nowrap cursor-pointer"
+                >
+                  Supprimer
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Mobile Drawer Overlay */}
       {mobileNavOpen && (
         <div
-          className="fixed inset-0 bg-slate-950/55 z-40 lg:hidden"
+          className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-40 lg:hidden"
           onClick={() => setMobileNavOpen(false)}
         />
       )}
 
       {/* Glossy Translucent Glass Sidebar */}
       <aside
-        className={`fixed lg:sticky top-0 left-0 z-40 h-screen w-[256px] shrink-0 border-r flex flex-col justify-between transition-transform duration-200 ${
+        className={`fixed lg:sticky top-0 left-0 z-40 h-screen w-[264px] shrink-0 border-r flex flex-col justify-between transition-transform duration-200 ${
           t.sidebar
         } ${mobileNavOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}
       >
@@ -1545,16 +1032,16 @@ export default function Admin() {
               setActiveTab('overview');
               setMobileNavOpen(false);
             }}
-            className="flex items-center gap-3 px-2 mb-7"
+            className="flex items-center gap-3 px-2 mb-7 group"
           >
-            <div className="w-9 h-9 rounded-xl bg-white/20 border border-white/35 backdrop-blur-md text-white flex items-center justify-center shadow-[0_8px_20px_rgba(0,0,0,0.2),inset_0_1px_0_rgba(255,255,255,0.5)] shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-white/15 border border-white/25 backdrop-blur-md text-sky-300 flex items-center justify-center shadow-[0_8px_20px_rgba(0,0,0,0.25),inset_0_1px_0_rgba(255,255,255,0.35)] shrink-0 group-hover:scale-105 transition-transform">
               <BarChart3 size={18} />
             </div>
             <div className="min-w-0">
               <span className="font-bold text-sm tracking-tight block truncate text-white">
                 Infotech Admin
               </span>
-              <span className="text-[11px] font-medium block truncate text-cyan-100/70">
+              <span className="text-[11px] font-medium block truncate text-sky-200/70">
                 Centre de pilotage
               </span>
             </div>
@@ -1564,7 +1051,7 @@ export default function Admin() {
           <nav className="space-y-6">
             {navGroups.map((section) => (
               <div key={section.group}>
-                <p className="px-3 mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-cyan-100/55">
+                <p className="px-3 mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-sky-100/45">
                   {section.group}
                 </p>
                 <div className="space-y-1">
@@ -1580,22 +1067,27 @@ export default function Admin() {
                             setStatusFilter('all');
                             setMobileNavOpen(false);
                           }}
-                          className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-[13px] font-medium transition-all whitespace-nowrap cursor-pointer ${
-                            isActive
-                              ? 'bg-white/22 border border-white/35 text-white font-semibold shadow-[0_8px_24px_rgba(0,0,0,0.18),inset_0_1px_0_rgba(255,255,255,0.45)]'
-                              : t.navIdle
+                          className={`relative w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-[13px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                            isActive ? 'text-white font-semibold' : t.navIdle
                           }`}
                         >
-                          <span className="flex items-center gap-2.5">
+                          {isActive && (
+                            <motion.div
+                              layoutId="admin-sidebar-active"
+                              transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                              className="absolute inset-0 rounded-xl bg-white/[0.16] border border-white/25 shadow-[0_8px_24px_rgba(0,0,0,0.2),inset_0_1px_0_rgba(255,255,255,0.35)]"
+                            />
+                          )}
+                          <span className="relative z-10 flex items-center gap-2.5">
                             {item.icon}
                             <span>{item.label}</span>
                           </span>
                           {typeof item.badge === 'number' && item.badge > 0 ? (
                             <span
-                              className={`text-[11px] font-semibold tabular-nums px-1.5 py-0.5 rounded-md ${
+                              className={`relative z-10 text-[11px] font-mono font-semibold tabular-nums px-1.5 py-0.5 rounded-md ${
                                 isActive
-                                  ? 'bg-white/25 text-white'
-                                  : 'bg-white/15 text-cyan-50'
+                                  ? 'bg-sky-400 text-slate-950'
+                                  : 'bg-white/15 text-sky-100'
                               }`}
                             >
                               {item.badge}
@@ -1603,13 +1095,13 @@ export default function Admin() {
                           ) : item.id === 'pages' ? (
                             <ChevronDown
                               size={14}
-                              className={`transition-transform ${pagesMenuOpen ? 'rotate-180' : ''}`}
+                              className={`relative z-10 transition-transform ${pagesMenuOpen ? 'rotate-180' : ''}`}
                             />
                           ) : null}
                         </button>
 
                         {item.id === 'pages' && pagesMenuOpen && (
-                          <div className="mt-1.5 ml-4 pl-3 border-l border-white/20 space-y-1">
+                          <div className="mt-1.5 ml-4 pl-3 border-l border-white/15 space-y-1">
                             {Object.keys(PAGES_CONFIG).map((slug) => {
                               const isPageSelected = activeTab === 'pages' && selectedPage === slug;
                               return (
@@ -1624,7 +1116,7 @@ export default function Admin() {
                                   className={`w-full text-left px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                                     isPageSelected
                                       ? 'text-white font-semibold bg-white/15'
-                                      : 'text-cyan-100/75 hover:text-white'
+                                      : 'text-sky-100/65 hover:text-white'
                                   }`}
                                 >
                                   {PAGES_CONFIG[slug].title}
@@ -1643,15 +1135,15 @@ export default function Admin() {
         </div>
 
         {/* Sidebar Bottom Progress Widget & Actions */}
-        <div className="p-4 border-t border-white/15 space-y-3">
-          <div className="rounded-xl bg-white/[0.1] border border-white/20 p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]">
+        <div className="p-4 border-t border-white/12 space-y-3">
+          <div className="rounded-xl bg-white/[0.08] border border-white/15 p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]">
             <div className="flex items-center justify-between text-[11px] font-semibold mb-1.5">
-              <span className="text-cyan-100/80">Dossiers clôturés</span>
-              <span className="tabular-nums text-white">{completionRate}%</span>
+              <span className="text-sky-100/75">Dossiers clôturés</span>
+              <span className="font-mono tabular-nums text-white">{completionRate}%</span>
             </div>
             <div className="h-1.5 rounded-full overflow-hidden bg-white/15">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-cyan-300 to-white transition-all duration-500"
+                className="h-full rounded-full bg-gradient-to-r from-sky-400 to-teal-300 transition-all duration-500"
                 style={{ width: `${completionRate}%` }}
               />
             </div>
@@ -1680,244 +1172,92 @@ export default function Admin() {
       {/* Main Content Area */}
       <div className="relative z-10 flex-1 min-w-0 flex flex-col">
         {/* Top Glossy Glass Utility Header */}
-        <header className="sticky top-0 z-30 backdrop-blur-xl px-5 md:px-8 py-3.5 flex items-center justify-between gap-4">
+        <header className="sticky top-0 z-30 backdrop-blur-xl px-5 md:px-8 py-3.5 flex items-center justify-between gap-4 border-b border-white/8">
           <div className="flex items-center gap-3 flex-1 min-w-0">
             <button
               type="button"
               onClick={() => setMobileNavOpen(!mobileNavOpen)}
-              className="lg:hidden p-2 rounded-xl bg-white/[0.12] border border-white/25 text-white cursor-pointer"
+              className="lg:hidden p-2 rounded-xl bg-white/[0.12] border border-white/20 text-white cursor-pointer"
               aria-label="Menu"
             >
               {mobileNavOpen ? <X size={18} /> : <Menu size={18} />}
             </button>
 
+            <div className="hidden xl:flex items-center gap-2 text-xs text-sky-100/60 shrink-0 mr-2">
+              <span className="font-medium">Infotech Admin</span>
+              <ChevronRight size={13} />
+              <span className="font-semibold text-white">{tabHeadingMap[activeTab].title}</span>
+            </div>
+
             <div className="relative flex-1 max-w-md hidden sm:block">
-              <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-cyan-100/70" />
+              <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-sky-200/70" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Rechercher clients, devis, messages, services..."
-                className="w-full pl-9 pr-4 py-2 text-xs sm:text-sm rounded-full bg-white/[0.12] border border-white/25 text-white placeholder:text-cyan-100/65 backdrop-blur-xl focus:outline-none focus:ring-2 focus:ring-cyan-300/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] transition-all"
+                className="w-full pl-9 pr-9 py-2 text-xs sm:text-sm rounded-full bg-white/[0.1] border border-white/20 text-white placeholder:text-sky-100/55 backdrop-blur-xl focus:outline-none focus:ring-2 focus:ring-sky-400/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] transition-all"
               />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="Effacer la recherche"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-sky-200/70 hover:text-white cursor-pointer"
+                >
+                  <X size={14} />
+                </button>
+              )}
             </div>
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0">
-            {/* Google Workspace Connection Status / Official Google Sign-In Button */}
-            {workspaceToken ? (
-              <button
-                type="button"
-                onClick={() => syncWorkspaceData()}
-                disabled={isSyncingWorkspace}
-                className="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-300/40 text-emerald-50 text-xs font-semibold backdrop-blur-xl hover:bg-emerald-500/30 transition-all cursor-pointer"
-                title="Synchroniser Gmail & Google Calendar"
-              >
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                <span>Gmail &amp; Calendar</span>
-                <RefreshCw size={12} className={isSyncingWorkspace ? 'animate-spin' : ''} />
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={handleConnectWorkspace}
-                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white text-slate-800 border border-white/80 hover:bg-slate-50 text-xs font-semibold shadow-sm transition-all cursor-pointer whitespace-nowrap"
-                title="Connecter Gmail & Google Calendar"
-              >
-                <svg width="14" height="14" viewBox="0 0 48 48" aria-hidden="true">
-                  <path
-                    fill="#EA4335"
-                    d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
-                  />
-                  <path
-                    fill="#4285F4"
-                    d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"
-                  />
-                  <path
-                    fill="#FBBC05"
-                    d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"
-                  />
-                  <path
-                    fill="#34A853"
-                    d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
-                  />
-                </svg>
-                <span className="hidden sm:inline">Connecter Gmail &amp; Calendar</span>
-                <span className="sm:hidden">Google</span>
-              </button>
-            )}
-
-            {/* Notification Bell + Interactive Center */}
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setShowNotificationsPanel(!showNotificationsPanel)}
-                className="relative p-2.5 rounded-full bg-white/[0.12] border border-white/25 text-white hover:bg-white/20 backdrop-blur-xl transition-colors cursor-pointer shadow-[inset_0_1px_0_rgba(255,255,255,0.25)]"
-                title="Centre de notifications Agent IA"
-              >
-                <Bell size={16} />
-                {(notifications.filter((n) => !n.read).length > 0 || totalUnread > 0) && (
-                  <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-[10px] font-bold text-white flex items-center justify-center">
-                    {notifications.filter((n) => !n.read).length || totalUnread}
-                  </span>
-                )}
-              </button>
-
-              {showNotificationsPanel && (
-                <div
-                  className={`absolute right-0 mt-2 w-[340px] sm:w-[390px] rounded-2xl border shadow-2xl z-50 overflow-hidden backdrop-blur-2xl ${
-                    isDark ? 'bg-slate-900/95 border-white/20 text-white' : 'bg-white/95 border-slate-200 text-slate-900'
-                  }`}
-                >
-                  <div className={`px-4 py-3 border-b flex items-center justify-between gap-2 ${t.divider}`}>
-                    <div className="flex items-center gap-2">
-                      <BellRing size={15} className="text-cyan-500" />
-                      <span className="text-xs font-bold">Notifications Agent IA</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      {!desktopNotificationsEnabled && (
-                        <button
-                          type="button"
-                          onClick={handleEnableDesktopNotifications}
-                          className="text-[11px] font-semibold text-cyan-500 hover:underline cursor-pointer"
-                        >
-                          Alertes bureau
-                        </button>
-                      )}
-                      {notifications.some((n) => !n.read) && (
-                        <button
-                          type="button"
-                          onClick={markAllNotificationsRead}
-                          className="text-[11px] font-semibold text-emerald-500 hover:underline cursor-pointer"
-                        >
-                          Tout lire
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => setShowNotificationsPanel(false)}
-                        className={`p-1 rounded-lg ${t.muted} hover:text-rose-500 cursor-pointer`}
-                      >
-                        <X size={14} />
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="max-h-[360px] overflow-y-auto divide-y divide-slate-500/10">
-                    {notifications.length === 0 ? (
-                      <div className="py-10 px-4 text-center">
-                        <Bell size={24} className={`mx-auto mb-2 ${t.muted}`} />
-                        <p className="text-xs font-semibold">Aucune notification récente</p>
-                        <p className={`text-[11px] mt-1 ${t.muted}`}>
-                          Chaque rendez-vous fixé ou e-mail répondu apparaîtra ici instantanément.
-                        </p>
-                      </div>
-                    ) : (
-                      notifications.slice(0, 15).map((notif) => (
-                        <div
-                          key={notif.id}
-                          onClick={async () => {
-                            if (!notif.read) {
-                              await updateDoc(doc(db, 'notifications', notif.id), { read: true });
-                            }
-                            if (notif.type === 'appointment_created' || notif.type === 'calendar_synced') {
-                              setActiveTab('appointments');
-                            } else if (notif.type === 'email_replied') {
-                              if (notif.relatedId) setSelectedMessageId(notif.relatedId);
-                              setActiveTab('messages');
-                            }
-                            setShowNotificationsPanel(false);
-                          }}
-                          className={`px-4 py-3 cursor-pointer transition-colors ${
-                            !notif.read
-                              ? isDark
-                                ? 'bg-cyan-500/10'
-                                : 'bg-cyan-50/70'
-                              : t.rowHover
-                          }`}
-                        >
-                          <div className="flex items-start gap-2.5">
-                            <div
-                              className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
-                                notif.type === 'appointment_created'
-                                  ? 'bg-emerald-500/15 text-emerald-500'
-                                  : 'bg-cyan-500/15 text-cyan-500'
-                              }`}
-                            >
-                              {notif.type === 'appointment_created' ? (
-                                <CalendarCheck2 size={14} />
-                              ) : (
-                                <Mail size={14} />
-                              )}
-                            </div>
-                            <div className="min-w-0 flex-1">
-                              <p className="text-xs font-bold leading-snug">{notif.title}</p>
-                              <p className={`text-[11px] mt-0.5 leading-snug ${t.muted}`}>
-                                {notif.description}
-                              </p>
-                              <div className="flex items-center justify-between gap-2 mt-1.5">
-                                <span className={`text-[10px] ${t.muted}`}>
-                                  {formatDate(notif.createdAt)}
-                                </span>
-                                {notif.linkUrl && (
-                                  <a
-                                    href={notif.linkUrl}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    onClick={(e) => e.stopPropagation()}
-                                    className="inline-flex items-center gap-1 text-[10px] font-semibold text-cyan-500 hover:underline"
-                                  >
-                                    <span>Voir Calendar</span>
-                                    <ExternalLink size={10} />
-                                  </a>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
-
             <button
               type="button"
               onClick={() => setIsDark(!isDark)}
-              className="p-2.5 rounded-full bg-white/[0.12] border border-white/25 text-white hover:bg-white/20 backdrop-blur-xl transition-colors cursor-pointer shadow-[inset_0_1px_0_rgba(255,255,255,0.25)]"
-              title={isDark ? 'Passer au thème Aqua Glossy' : 'Passer au thème Midnight Glossy'}
+              className="p-2.5 rounded-full bg-white/[0.1] border border-white/20 text-white hover:bg-white/20 backdrop-blur-xl transition-colors cursor-pointer shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]"
+              title={isDark ? 'Passer au thème Aqua Glass' : 'Passer au thème Midnight Glass'}
               aria-label="Changer de thème"
             >
               {isDark ? <Sun size={16} /> : <Moon size={16} />}
             </button>
 
-            <div className="hidden md:flex items-center gap-2.5 pl-1.5 pr-3.5 py-1 rounded-full bg-white/[0.14] border border-white/30 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.3)]">
+            <div className="hidden md:flex items-center gap-2.5 pl-1.5 pr-3.5 py-1 rounded-full bg-white/[0.1] border border-white/20 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]">
               <div
-                className="w-7 h-7 rounded-full bg-gradient-to-br from-cyan-300 to-sky-500 text-slate-950 text-[11px] font-bold flex items-center justify-center shrink-0"
+                className="w-7 h-7 rounded-full bg-gradient-to-br from-sky-300 to-teal-400 text-slate-950 text-[11px] font-bold flex items-center justify-center shrink-0"
                 title={user.email || ''}
               >
                 {getInitials(user.displayName || user.email || 'IP')}
               </div>
               <div className="leading-tight">
                 <p className="text-xs font-semibold text-white">Infotech Pro Sn</p>
-                <p className="text-[10px] text-cyan-100/75">Administrateur</p>
+                <p className="text-[10px] text-sky-100/70">Administrateur</p>
               </div>
             </div>
           </div>
         </header>
 
         {/* Mobile Search Bar */}
-        <div className="px-5 pb-3 sm:hidden">
+        <div className="px-5 pb-3 pt-2 sm:hidden">
           <div className="relative">
-            <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-cyan-100/70" />
+            <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-sky-100/70" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Rechercher un client, devis, message..."
-              className="w-full pl-9 pr-4 py-2 text-sm rounded-full bg-white/[0.14] border border-white/25 text-white placeholder:text-cyan-100/65 backdrop-blur-xl focus:outline-none focus:ring-2 focus:ring-cyan-300/40"
+              className="w-full pl-9 pr-9 py-2 text-sm rounded-full bg-white/[0.12] border border-white/20 text-white placeholder:text-sky-100/60 backdrop-blur-xl focus:outline-none focus:ring-2 focus:ring-sky-400/40"
             />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="Effacer la recherche"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-sky-200/70 hover:text-white cursor-pointer"
+              >
+                <X size={14} />
+              </button>
+            )}
           </div>
         </div>
 
@@ -1925,7 +1265,7 @@ export default function Admin() {
         <main
           className={`flex-1 lg:rounded-tl-[2rem] border-t border-l px-5 md:px-8 py-7 backdrop-blur-2xl transition-colors duration-300 ${
             isDark
-              ? 'bg-white/[0.04] border-white/15 shadow-[inset_0_1px_1px_rgba(255,255,255,0.12)]'
+              ? 'bg-white/[0.025] border-white/12 shadow-[inset_0_1px_1px_rgba(255,255,255,0.1)]'
               : 'bg-gradient-to-br from-white/55 via-[#dff2f8]/50 to-[#bce3ef]/45 border-white/55 shadow-[inset_0_1px_1px_rgba(255,255,255,0.75)]'
           }`}
         >
@@ -1941,11 +1281,11 @@ export default function Admin() {
             </div>
 
             {activeTab === 'overview' && (
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-2.5 shrink-0">
                 <button
                   type="button"
                   onClick={handleExportCsv}
-                  className={`px-3.5 py-2 text-xs font-semibold rounded-full border transition-all inline-flex items-center gap-2 whitespace-nowrap cursor-pointer ${t.card} ${t.heading} hover:scale-[1.02]`}
+                  className={`px-3.5 py-2 text-xs font-semibold rounded-full border transition-all inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${t.subSurface} ${t.heading} hover:scale-[1.02]`}
                 >
                   <Download size={14} />
                   <span>Exporter CSV</span>
@@ -1956,1490 +1296,1064 @@ export default function Admin() {
                     setActiveTab('quotes');
                     setStatusFilter('new');
                   }}
-                  className="px-4 py-2 text-xs font-semibold rounded-full bg-slate-900 hover:bg-slate-800 text-white border border-white/20 transition-all inline-flex items-center gap-2 whitespace-nowrap cursor-pointer shadow-[0_10px_24px_-6px_rgba(15,23,42,0.5)]"
+                  className={`px-4 py-2 text-xs font-semibold rounded-full transition-all inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${t.primaryBtn}`}
                 >
                   <span>Traiter les devis ({newQuotesCount})</span>
+                  <ArrowRight size={13} />
                 </button>
               </div>
             )}
           </div>
 
           {error && (
-            <div className="max-w-[1360px] mb-5 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm font-medium flex items-center gap-2">
+            <div
+              className={`max-w-[1360px] mb-5 p-3.5 rounded-xl border text-sm font-medium flex items-center gap-2 ${
+                isDark
+                  ? 'bg-rose-500/15 border-rose-400/30 text-rose-200'
+                  : 'bg-rose-50 border-rose-200 text-rose-700'
+              }`}
+            >
               <AlertCircle size={16} className="shrink-0" />
               <span>{error}</span>
             </div>
           )}
 
-          {/* OVERVIEW TAB */}
-          {activeTab === 'overview' && (
-            <div className="space-y-6 max-w-[1360px]">
-              {/* 4 Clean White KPI Cards */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
-                {/* KPI 1 */}
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('quotes')}
-                  className={`text-left border rounded-2xl p-5 transition-all hover:-translate-y-0.5 cursor-pointer ${t.card}`}
-                >
-                  <div className="flex items-center justify-between mb-4">
-                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${isDark ? 'bg-sky-500/15 text-sky-400' : 'bg-slate-100 text-slate-700'}`}>
-                      <Briefcase size={17} />
+          <AnimatePresence mode="wait">
+            {/* OVERVIEW TAB */}
+            {activeTab === 'overview' && (
+              <motion.div
+                key="tab-overview"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                className="space-y-6 max-w-[1360px]"
+              >
+                {/* 4 Clean Glass KPI Cards */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
+                  {/* KPI 1 */}
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('quotes')}
+                    className={`text-left border rounded-2xl p-5 transition-all hover:-translate-y-0.5 cursor-pointer group ${t.card}`}
+                  >
+                    <div className="flex items-center justify-between mb-4">
+                      <div className={`w-9 h-9 rounded-xl flex items-center justify-center border ${isDark ? 'bg-sky-400/15 border-sky-400/20 text-sky-300' : 'bg-sky-50 border-sky-200/80 text-sky-700'}`}>
+                        <Briefcase size={17} />
+                      </div>
+                      <span className={`text-[11px] font-mono font-semibold tabular-nums ${newQuotesCount > 0 ? (isDark ? 'text-amber-300' : 'text-amber-600') : (isDark ? 'text-emerald-300' : 'text-emerald-600')}`}>
+                        {newQuotesCount > 0 ? `${newQuotesCount} à traiter` : 'À jour'}
+                      </span>
                     </div>
-                    <span className={`text-[11px] font-semibold tabular-nums ${newQuotesCount > 0 ? 'text-amber-600' : 'text-emerald-600'}`}>
-                      {newQuotesCount > 0 ? `${newQuotesCount} à traiter` : 'À jour'}
-                    </span>
-                  </div>
-                  <p className={`text-2xl md:text-3xl font-bold tabular-nums tracking-tight ${t.heading}`}>
-                    {quotes.length}
-                  </p>
-                  <p className={`text-xs font-semibold mt-1 ${t.heading}`}>Demandes de devis</p>
-                  <p className={`text-[11px] mt-0.5 ${t.muted}`}>Propositions commerciales</p>
-                </button>
+                    <p className={`text-2xl md:text-3xl font-bold font-mono tabular-nums tracking-tight ${t.heading}`}>
+                      {quotes.length}
+                    </p>
+                    <div className="flex items-center justify-between mt-1">
+                      <p className={`text-xs font-semibold ${t.heading}`}>Demandes de devis</p>
+                      <ArrowRight size={13} className={`${t.muted} opacity-0 group-hover:opacity-100 transition-opacity`} />
+                    </div>
+                    <p className={`text-[11px] mt-0.5 ${t.muted}`}>Propositions commerciales</p>
+                  </button>
 
-                {/* KPI 2 */}
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('messages')}
-                  className={`text-left border rounded-2xl p-5 transition-all hover:-translate-y-0.5 cursor-pointer ${t.card}`}
-                >
-                  <div className="flex items-center justify-between mb-4">
-                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${isDark ? 'bg-blue-500/15 text-blue-400' : 'bg-slate-100 text-slate-700'}`}>
-                      <Mail size={17} />
+                  {/* KPI 2 */}
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('messages')}
+                    className={`text-left border rounded-2xl p-5 transition-all hover:-translate-y-0.5 cursor-pointer group ${t.card}`}
+                  >
+                    <div className="flex items-center justify-between mb-4">
+                      <div className={`w-9 h-9 rounded-xl flex items-center justify-center border ${isDark ? 'bg-cyan-400/15 border-cyan-400/20 text-cyan-300' : 'bg-cyan-50 border-cyan-200/80 text-cyan-700'}`}>
+                        <Mail size={17} />
+                      </div>
+                      <span className={`text-[11px] font-mono font-semibold tabular-nums ${newMessagesCount > 0 ? (isDark ? 'text-sky-300' : 'text-sky-600') : (isDark ? 'text-emerald-300' : 'text-emerald-600')}`}>
+                        {newMessagesCount > 0 ? `${newMessagesCount} non lus` : 'Tous lus'}
+                      </span>
                     </div>
-                    <span className={`text-[11px] font-semibold tabular-nums ${newMessagesCount > 0 ? 'text-sky-600' : 'text-emerald-600'}`}>
-                      {newMessagesCount > 0 ? `${newMessagesCount} non lus` : 'Tous lus'}
-                    </span>
-                  </div>
-                  <p className={`text-2xl md:text-3xl font-bold tabular-nums tracking-tight ${t.heading}`}>
-                    {messages.length}
-                  </p>
-                  <p className={`text-xs font-semibold mt-1 ${t.heading}`}>Messages reçus</p>
-                  <p className={`text-[11px] mt-0.5 ${t.muted}`}>Formulaire de contact</p>
-                </button>
+                    <p className={`text-2xl md:text-3xl font-bold font-mono tabular-nums tracking-tight ${t.heading}`}>
+                      {messages.length}
+                    </p>
+                    <div className="flex items-center justify-between mt-1">
+                      <p className={`text-xs font-semibold ${t.heading}`}>Messages reçus</p>
+                      <ArrowRight size={13} className={`${t.muted} opacity-0 group-hover:opacity-100 transition-opacity`} />
+                    </div>
+                    <p className={`text-[11px] mt-0.5 ${t.muted}`}>Formulaire de contact</p>
+                  </button>
 
-                {/* KPI 3 */}
-                <div className={`border rounded-2xl p-5 ${t.card}`}>
-                  <div className="flex items-center justify-between mb-4">
-                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${isDark ? 'bg-indigo-500/15 text-indigo-400' : 'bg-slate-100 text-slate-700'}`}>
-                      <Users size={17} />
+                  {/* KPI 3 */}
+                  <div className={`border rounded-2xl p-5 ${t.card}`}>
+                    <div className="flex items-center justify-between mb-4">
+                      <div className={`w-9 h-9 rounded-xl flex items-center justify-center border ${isDark ? 'bg-indigo-400/15 border-indigo-400/20 text-indigo-300' : 'bg-indigo-50 border-indigo-200/80 text-indigo-700'}`}>
+                        <Users size={17} />
+                      </div>
+                      <span className={`text-[11px] font-mono font-semibold tabular-nums ${isDark ? 'text-emerald-300' : 'text-emerald-600'}`}>
+                        {totalRequests} échanges
+                      </span>
                     </div>
-                    <span className="text-[11px] font-semibold text-emerald-600 tabular-nums">
-                      {totalRequests} échanges
-                    </span>
+                    <p className={`text-2xl md:text-3xl font-bold font-mono tabular-nums tracking-tight ${t.heading}`}>
+                      {uniqueContacts.length}
+                    </p>
+                    <p className={`text-xs font-semibold mt-1 ${t.heading}`}>Contacts uniques</p>
+                    <p className={`text-[11px] mt-0.5 ${t.muted}`}>Base clients active</p>
                   </div>
-                  <p className={`text-2xl md:text-3xl font-bold tabular-nums tracking-tight ${t.heading}`}>
-                    {uniqueContacts.length}
-                  </p>
-                  <p className={`text-xs font-semibold mt-1 ${t.heading}`}>Contacts uniques</p>
-                  <p className={`text-[11px] mt-0.5 ${t.muted}`}>Base clients active</p>
+
+                  {/* KPI 4 */}
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('pages')}
+                    className={`text-left border rounded-2xl p-5 transition-all hover:-translate-y-0.5 cursor-pointer group ${t.card}`}
+                  >
+                    <div className="flex items-center justify-between mb-4">
+                      <div className={`w-9 h-9 rounded-xl flex items-center justify-center border ${isDark ? 'bg-emerald-400/15 border-emerald-400/20 text-emerald-300' : 'bg-emerald-50 border-emerald-200/80 text-emerald-700'}`}>
+                        <CheckSquare size={17} />
+                      </div>
+                      <span className={`text-[11px] font-mono font-semibold tabular-nums ${isDark ? 'text-sky-300' : 'text-sky-600'}`}>
+                        {completionRate}% clôture
+                      </span>
+                    </div>
+                    <p className={`text-2xl md:text-3xl font-bold font-mono tabular-nums tracking-tight ${t.heading}`}>
+                      {totalClosed}
+                    </p>
+                    <div className="flex items-center justify-between mt-1">
+                      <p className={`text-xs font-semibold ${t.heading}`}>Dossiers traités</p>
+                      <ArrowRight size={13} className={`${t.muted} opacity-0 group-hover:opacity-100 transition-opacity`} />
+                    </div>
+                    <p className={`text-[11px] mt-0.5 ${t.muted}`}>
+                      {Object.keys(PAGES_CONFIG).length} pages CMS publiées
+                    </p>
+                  </button>
                 </div>
 
-                {/* KPI 4 */}
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('pages')}
-                  className={`text-left border rounded-2xl p-5 transition-all hover:-translate-y-0.5 cursor-pointer ${t.card}`}
-                >
-                  <div className="flex items-center justify-between mb-4">
-                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${isDark ? 'bg-emerald-500/15 text-emerald-400' : 'bg-slate-100 text-slate-700'}`}>
-                      <CheckSquare size={17} />
+                {/* Analytics Row: Smooth Chart + Completion Donut Ring & Service Legend */}
+                <div className="grid grid-cols-1 xl:grid-cols-[1.65fr_1fr] gap-5">
+                  {/* Left: Smooth Curve Overview */}
+                  <div className={`border rounded-2xl p-6 flex flex-col justify-between ${t.card}`}>
+                    <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+                      <div>
+                        <h2 className={`text-base font-bold ${t.heading}`}>Activité sur 14 jours</h2>
+                        <p className={`text-xs mt-0.5 ${t.muted}`}>Évolution quotidienne des devis et messages</p>
+                      </div>
+                      <div className={`flex items-center gap-1 p-1 rounded-xl border ${t.subSurface}`}>
+                        {(
+                          [
+                            { id: 'all', label: 'Tous' },
+                            { id: 'quotes', label: 'Devis' },
+                            { id: 'messages', label: 'Messages' },
+                          ] as { id: ChartSeriesFilter; label: string }[]
+                        ).map((opt) => {
+                          const active = chartFilter === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => setChartFilter(opt.id)}
+                              className={`relative px-3 py-1 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                                active ? (isDark ? 'text-slate-950' : 'text-white') : `${t.muted} ${t.pillHover}`
+                              }`}
+                            >
+                              {active && (
+                                <motion.div
+                                  layoutId="chart-filter-pill"
+                                  transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                                  className={`absolute inset-0 rounded-lg ${isDark ? 'bg-white' : 'bg-slate-900 shadow-xs'}`}
+                                />
+                              )}
+                              <span className="relative z-10">{opt.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
-                    <span className="text-[11px] font-semibold text-sky-600 tabular-nums">
-                      {completionRate}% clôture
-                    </span>
-                  </div>
-                  <p className={`text-2xl md:text-3xl font-bold tabular-nums tracking-tight ${t.heading}`}>
-                    {totalClosed}
-                  </p>
-                  <p className={`text-xs font-semibold mt-1 ${t.heading}`}>Dossiers traités</p>
-                  <p className={`text-[11px] mt-0.5 ${t.muted}`}>
-                    {Object.keys(PAGES_CONFIG).length} pages CMS publiées
-                  </p>
-                </button>
-              </div>
 
-              {/* Analytics Row: Smooth Chart + Completion Donut Ring & 3 Mini Summary Cards */}
-              <div className="grid grid-cols-1 xl:grid-cols-[1.7fr_1fr] gap-5">
-                {/* Left: Smooth Curve Overview */}
-                <div className={`border rounded-2xl p-6 flex flex-col justify-between ${t.card}`}>
-                  <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
-                    <div>
-                      <h2 className={`text-base font-bold ${t.heading}`}>Activité sur 14 jours</h2>
-                      <p className={`text-xs mt-0.5 ${t.muted}`}>Évolution quotidienne des devis et messages</p>
+                    <SmoothBezierChart
+                      data={activeChartData}
+                      labels={last14DaysSeries.labels}
+                      isDark={isDark}
+                    />
+                  </div>
+
+                  {/* Right: Donut Progress + Service Legend + Summary Tiles */}
+                  <div className={`border rounded-2xl p-6 flex flex-col justify-between ${t.card}`}>
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <h2 className={`text-base font-bold ${t.heading}`}>Répartition &amp; Clôture</h2>
+                        <p className={`text-xs mt-0.5 ${t.muted}`}>Pôles de services &amp; traitement</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('quotes')}
+                        className={`text-xs font-semibold hover:underline cursor-pointer shrink-0 ${isDark ? 'text-sky-300' : 'text-sky-600'}`}
+                      >
+                        Détails
+                      </button>
                     </div>
-                    <div className={`flex items-center gap-1 p-1 rounded-xl border ${t.subSurface}`}>
-                      {(
-                        [
-                          { id: 'all', label: 'Tous' },
-                          { id: 'quotes', label: 'Devis' },
-                          { id: 'messages', label: 'Messages' },
-                        ] as { id: ChartSeriesFilter; label: string }[]
-                      ).map((opt) => (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() => setChartFilter(opt.id)}
-                          className={`px-3 py-1 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
-                            chartFilter === opt.id
-                              ? isDark
-                                ? 'bg-sky-600 text-white'
-                                : 'bg-slate-900 text-white shadow-xs'
-                              : `${t.muted} hover:text-sky-600`
-                          }`}
+
+                    <div className="my-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+                      <div className="relative w-[134px] h-[134px] shrink-0 flex items-center justify-center">
+                        <svg width="134" height="134" viewBox="0 0 112 112" className="-rotate-90">
+                          <circle
+                            cx="56"
+                            cy="56"
+                            r={donutRadius}
+                            fill="none"
+                            stroke={isDark ? 'rgba(255,255,255,0.08)' : '#e6eff8'}
+                            strokeWidth="12"
+                          />
+                          {quotes.length > 0 &&
+                            serviceBreakdown.map((seg, idx) => {
+                              const dash = (seg.pct / 100) * donutCircumference;
+                              const offset = -(accumulatedPct / 100) * donutCircumference;
+                              accumulatedPct += seg.pct;
+                              if (seg.count === 0) return null;
+                              return (
+                                <circle
+                                  key={idx}
+                                  cx="56"
+                                  cy="56"
+                                  r={donutRadius}
+                                  fill="none"
+                                  stroke={seg.color}
+                                  strokeWidth="12"
+                                  strokeDasharray={`${dash} ${donutCircumference}`}
+                                  strokeDashoffset={offset}
+                                  strokeLinecap="round"
+                                />
+                              );
+                            })}
+                        </svg>
+                        <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+                          <span className={`text-xl font-bold font-mono tabular-nums ${t.heading}`}>
+                            {completionRate}%
+                          </span>
+                          <span className={`text-[11px] font-medium ${t.muted}`}>Traités</span>
+                        </div>
+                      </div>
+
+                      {/* Service Breakdown Legend */}
+                      <div className="flex-1 w-full space-y-2">
+                        {serviceBreakdown.map((seg) => (
+                          <div key={seg.label} className="flex items-center justify-between gap-2 text-xs">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span
+                                className="w-2.5 h-2.5 rounded-full shrink-0"
+                                style={{ backgroundColor: seg.color }}
+                              />
+                              <span className={`truncate font-medium ${t.heading}`}>{seg.label}</span>
+                            </div>
+                            <span className={`font-mono tabular-nums font-semibold shrink-0 ${t.muted}`}>
+                              {seg.count} ({Math.round(quotes.length > 0 ? seg.pct : 0)}%)
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2.5">
+                      {[
+                        { label: 'Devis', value: quotes.length },
+                        { label: 'Messages', value: messages.length },
+                        { label: 'En attente', value: totalUnread },
+                      ].map((tile) => (
+                        <div
+                          key={tile.label}
+                          className={`rounded-xl border px-3 py-2.5 text-center ${t.subSurface}`}
                         >
-                          {opt.label}
-                        </button>
+                          <p className={`text-sm font-bold font-mono tabular-nums ${t.heading}`}>{tile.value}</p>
+                          <p className={`text-[11px] font-medium truncate mt-0.5 ${t.muted}`}>
+                            {tile.label}
+                          </p>
+                        </div>
                       ))}
                     </div>
                   </div>
-
-                  <SmoothBezierChart
-                    data={activeChartData}
-                    labels={last14DaysSeries.labels}
-                    isDark={isDark}
-                  />
                 </div>
 
-                {/* Right: Donut Progress + 3 Summary Tiles matching Reference */}
-                <div className={`border rounded-2xl p-6 flex flex-col justify-between ${t.card}`}>
-                  <div className="flex items-start justify-between gap-2">
+                {/* Recent Requests Table with Segmented Status Filter Pills */}
+                <div className={`border rounded-2xl p-6 ${t.card}`}>
+                  <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
                     <div>
-                      <h2 className={`text-base font-bold ${t.heading}`}>Répartition &amp; Clôture</h2>
-                      <p className={`text-xs mt-0.5 ${t.muted}`}>Pôles de services &amp; traitement</p>
+                      <h2 className={`text-base font-bold ${t.heading}`}>Demandes récentes</h2>
+                      <p className={`text-xs mt-0.5 ${t.muted}`}>
+                        Vue unifiée des devis et messages clients reçus
+                      </p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('quotes')}
-                      className="text-xs font-semibold text-sky-600 hover:underline cursor-pointer shrink-0"
-                    >
-                      Détails
-                    </button>
+
+                    <div className={`flex items-center gap-1 p-1 rounded-xl border overflow-x-auto ${t.subSurface}`}>
+                      {(
+                        [
+                          { id: 'all', label: `Tous (${totalRequests})` },
+                          { id: 'new', label: `Non traités (${totalUnread})` },
+                          { id: 'reviewed', label: 'En cours' },
+                          { id: 'closed', label: 'Traités' },
+                        ] as { id: 'all' | 'new' | 'reviewed' | 'closed'; label: string }[]
+                      ).map((f) => {
+                        const active = overviewStatusFilter === f.id;
+                        return (
+                          <button
+                            key={f.id}
+                            type="button"
+                            onClick={() => setOverviewStatusFilter(f.id)}
+                            className={`relative px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                              active
+                                ? isDark
+                                  ? 'text-slate-950'
+                                  : 'text-white'
+                                : `${t.muted} ${t.pillHover}`
+                            }`}
+                          >
+                            {active && (
+                              <motion.div
+                                layoutId="overview-filter-pill"
+                                transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                                className={`absolute inset-0 rounded-lg ${isDark ? 'bg-white' : 'bg-slate-900'}`}
+                              />
+                            )}
+                            <span className="relative z-10">{f.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
 
-                  <div className="my-5 flex items-center justify-center">
-                    <div className="relative w-[142px] h-[142px] flex items-center justify-center">
-                      <svg width="142" height="142" viewBox="0 0 112 112" className="-rotate-90">
-                        <circle
-                          cx="56"
-                          cy="56"
-                          r={donutRadius}
-                          fill="none"
-                          stroke={isDark ? '#252c3d' : '#e6eff8'}
-                          strokeWidth="12"
-                        />
-                        {quotes.length > 0 &&
-                          serviceBreakdown.map((seg, idx) => {
-                            const dash = (seg.pct / 100) * donutCircumference;
-                            const offset = -(accumulatedPct / 100) * donutCircumference;
-                            accumulatedPct += seg.pct;
-                            if (seg.count === 0) return null;
+                  {isLoadingData ? (
+                    <div className="space-y-2.5">
+                      {[1, 2, 3, 4].map((n) => (
+                        <div key={n} className={`h-12 rounded-xl animate-pulse ${t.subSurface}`} />
+                      ))}
+                    </div>
+                  ) : recentActivity.length === 0 ? (
+                    <div className="py-12 text-center">
+                      <Inbox className={`mx-auto mb-2 ${t.muted}`} size={28} />
+                      <p className={`text-sm font-semibold ${t.heading}`}>Aucune demande trouvée</p>
+                      <p className={`text-xs mt-1 ${t.muted}`}>
+                        Aucune entrée ne correspond aux filtres sélectionnés.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse">
+                        <thead>
+                          <tr className={`border-b text-[11px] uppercase tracking-wider font-semibold ${t.divider} ${t.muted}`}>
+                            <th className="py-3 pr-4">Client</th>
+                            <th className="py-3 px-4">Service / Objet</th>
+                            <th className="py-3 px-4">Détail</th>
+                            <th className="py-3 px-4">Statut</th>
+                            <th className="py-3 px-4">Date</th>
+                            <th className="py-3 pl-4 text-right">Action</th>
+                          </tr>
+                        </thead>
+                        <tbody className={`divide-y text-sm ${t.divider}`}>
+                          {recentActivity.map((item) => {
+                            const st = statusMeta(item.status);
+                            const openItem = () => {
+                              if (item.kind === 'quote') {
+                                setSelectedQuoteId(item.id);
+                                setActiveTab('quotes');
+                              } else {
+                                setSelectedMessageId(item.id);
+                                setActiveTab('messages');
+                              }
+                            };
                             return (
-                              <circle
-                                key={idx}
-                                cx="56"
-                                cy="56"
-                                r={donutRadius}
-                                fill="none"
-                                stroke={seg.color}
-                                strokeWidth="12"
-                                strokeDasharray={`${dash} ${donutCircumference}`}
-                                strokeDashoffset={offset}
-                                strokeLinecap="round"
-                              />
+                              <tr
+                                key={`${item.kind}-${item.id}`}
+                                onClick={openItem}
+                                className={`cursor-pointer transition-colors ${t.rowHover}`}
+                              >
+                                <td className="py-3.5 pr-4">
+                                  <div className="flex items-center gap-3">
+                                    <div className={`w-8 h-8 rounded-full text-xs font-bold flex items-center justify-center shrink-0 border ${isDark ? 'bg-sky-400/15 border-sky-400/20 text-sky-300' : 'bg-sky-50 border-sky-200 text-sky-700'}`}>
+                                      {getInitials(item.name)}
+                                    </div>
+                                    <div className="min-w-0">
+                                      <p className={`font-semibold text-sm truncate max-w-[170px] ${t.heading}`}>
+                                        {item.name}
+                                      </p>
+                                      <p className={`text-xs truncate max-w-[170px] ${t.muted}`}>{item.email}</p>
+                                    </div>
+                                  </div>
+                                </td>
+                                <td className="py-3.5 px-4">
+                                  <p className={`text-xs font-semibold truncate max-w-[200px] ${t.heading}`}>
+                                    {item.summary}
+                                  </p>
+                                  <p className={`text-[11px] ${t.muted}`}>
+                                    {item.kind === 'quote' ? 'Devis' : 'Message'}
+                                  </p>
+                                </td>
+                                <td className={`py-3.5 px-4 text-xs font-mono tabular-nums whitespace-nowrap ${t.muted}`}>
+                                  {item.extra}
+                                </td>
+                                <td className="py-3.5 px-4 whitespace-nowrap">
+                                  <span className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full border ${st.pillClass}`}>
+                                    {st.icon}
+                                    {st.label}
+                                  </span>
+                                </td>
+                                <td className={`py-3.5 px-4 text-xs font-mono tabular-nums whitespace-nowrap ${t.muted}`}>
+                                  {formatDate(item.createdAt, true)}
+                                </td>
+                                <td className="py-3.5 pl-4 text-right whitespace-nowrap">
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      openItem();
+                                    }}
+                                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${t.primaryBtn}`}
+                                  >
+                                    Ouvrir
+                                  </button>
+                                </td>
+                              </tr>
                             );
                           })}
-                      </svg>
-                      <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                        <span className={`text-2xl font-bold tabular-nums ${t.heading}`}>
-                          {completionRate}%
-                        </span>
-                        <span className={`text-[11px] font-medium ${t.muted}`}>Traités</span>
-                      </div>
+                        </tbody>
+                      </table>
                     </div>
-                  </div>
-
-                  <div className="grid grid-cols-3 gap-2.5">
-                    {[
-                      { label: 'Devis', value: quotes.length },
-                      { label: 'Messages', value: messages.length },
-                      { label: 'En attente', value: totalUnread },
-                    ].map((tile) => (
-                      <div
-                        key={tile.label}
-                        className={`rounded-xl border px-3 py-2.5 text-center ${t.subSurface}`}
-                      >
-                        <p className={`text-sm font-bold tabular-nums ${t.heading}`}>{tile.value}</p>
-                        <p className={`text-[11px] font-medium truncate mt-0.5 ${t.muted}`}>
-                          {tile.label}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
+                  )}
                 </div>
-              </div>
+              </motion.div>
+            )}
 
-              {/* Recent Requests Table with Segmented Status Filter Pills */}
-              <div className={`border rounded-2xl p-6 ${t.card}`}>
-                <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
+            {/* QUOTES TAB */}
+            {activeTab === 'quotes' && (
+              <motion.div
+                key="tab-quotes"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                className="max-w-[1360px] space-y-5"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-4">
                   <div>
-                    <h2 className={`text-base font-bold ${t.heading}`}>Demandes récentes</h2>
+                    <h2 className={`text-lg font-bold ${t.heading}`}>Demandes de devis</h2>
                     <p className={`text-xs mt-0.5 ${t.muted}`}>
-                      Vue unifiée des devis et messages clients reçus
+                      Suivez, mettez à jour et répondez aux demandes clients en direct.
                     </p>
                   </div>
 
                   <div className={`flex items-center gap-1 p-1 rounded-xl border overflow-x-auto ${t.subSurface}`}>
                     {(
                       [
-                        { id: 'all', label: `Tous (${totalRequests})` },
-                        { id: 'new', label: `Non traités (${totalUnread})` },
+                        { id: 'all', label: `Tous (${quotes.length})` },
+                        { id: 'new', label: `Non traités (${newQuotesCount})` },
                         { id: 'reviewed', label: 'En cours' },
+                        { id: 'contacted', label: 'En attente' },
                         { id: 'closed', label: 'Traités' },
-                      ] as { id: 'all' | 'new' | 'reviewed' | 'closed'; label: string }[]
+                      ] as { id: StatusFilter; label: string }[]
                     ).map((f) => {
-                      const active = overviewStatusFilter === f.id;
+                      const active = statusFilter === f.id;
                       return (
                         <button
                           key={f.id}
                           type="button"
-                          onClick={() => setOverviewStatusFilter(f.id)}
-                          className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                            active
-                              ? isDark
-                                ? 'bg-sky-600 text-white'
-                                : 'bg-slate-900 text-white'
-                              : `${t.muted} hover:text-slate-900`
+                          onClick={() => setStatusFilter(f.id)}
+                          className={`relative px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                            active ? (isDark ? 'text-slate-950' : 'text-white') : `${t.muted} ${t.pillHover}`
                           }`}
                         >
-                          {f.label}
+                          {active && (
+                            <motion.div
+                              layoutId="quotes-status-pill"
+                              transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                              className={`absolute inset-0 rounded-lg ${isDark ? 'bg-white' : 'bg-sky-600'}`}
+                            />
+                          )}
+                          <span className="relative z-10">{f.label}</span>
                         </button>
                       );
                     })}
                   </div>
                 </div>
 
-                {isLoadingData ? (
-                  <div className="space-y-2.5">
-                    {[1, 2, 3, 4].map((n) => (
-                      <div key={n} className={`h-12 rounded-xl animate-pulse ${t.subSurface}`} />
-                    ))}
-                  </div>
-                ) : recentActivity.length === 0 ? (
-                  <div className="py-12 text-center">
-                    <Inbox className={`mx-auto mb-2 ${t.muted}`} size={28} />
-                    <p className={`text-sm font-semibold ${t.heading}`}>Aucune demande trouvée</p>
-                    <p className={`text-xs mt-1 ${t.muted}`}>
-                      Aucune entrée ne correspond aux filtres sélectionnés.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse">
-                      <thead>
-                        <tr className={`border-b text-[11px] uppercase tracking-wider font-semibold ${t.divider} ${t.muted}`}>
-                          <th className="py-3 pr-4">Client</th>
-                          <th className="py-3 px-4">Service / Objet</th>
-                          <th className="py-3 px-4">Détail</th>
-                          <th className="py-3 px-4">Statut</th>
-                          <th className="py-3 px-4">Date</th>
-                          <th className="py-3 pl-4 text-right">Action</th>
-                        </tr>
-                      </thead>
-                      <tbody className={`divide-y text-sm ${t.divider}`}>
-                        {recentActivity.map((item) => {
-                          const st = statusMeta(item.status);
-                          const openItem = () => {
-                            if (item.kind === 'quote') {
-                              setSelectedQuoteId(item.id);
-                              setActiveTab('quotes');
-                            } else {
-                              setSelectedMessageId(item.id);
-                              setActiveTab('messages');
-                            }
-                          };
-                          return (
-                            <tr
-                              key={`${item.kind}-${item.id}`}
-                              onClick={openItem}
-                              className={`cursor-pointer transition-colors ${t.rowHover}`}
-                            >
-                              <td className="py-3.5 pr-4">
-                                <div className="flex items-center gap-3">
-                                  <div className={`w-8 h-8 rounded-full text-xs font-bold flex items-center justify-center shrink-0 ${isDark ? 'bg-sky-500/20 text-sky-300' : 'bg-sky-50 text-sky-600'}`}>
-                                    {getInitials(item.name)}
-                                  </div>
-                                  <div className="min-w-0">
-                                    <p className={`font-semibold text-sm truncate max-w-[170px] ${t.heading}`}>
-                                      {item.name}
-                                    </p>
-                                    <p className={`text-xs truncate max-w-[170px] ${t.muted}`}>{item.email}</p>
-                                  </div>
-                                </div>
-                              </td>
-                              <td className="py-3.5 px-4">
-                                <p className={`text-xs font-semibold truncate max-w-[200px] ${t.heading}`}>
-                                  {item.summary}
-                                </p>
-                                <p className={`text-[11px] ${t.muted}`}>
-                                  {item.kind === 'quote' ? 'Devis' : 'Message'}
-                                </p>
-                              </td>
-                              <td className={`py-3.5 px-4 text-xs tabular-nums whitespace-nowrap ${t.muted}`}>
-                                {item.extra}
-                              </td>
-                              <td className="py-3.5 px-4 whitespace-nowrap">
-                                <span className={`inline-flex items-center gap-1.5 text-xs font-semibold ${st.textClass}`}>
-                                  {st.icon}
-                                  {st.label}
-                                </span>
-                              </td>
-                              <td className={`py-3.5 px-4 text-xs tabular-nums whitespace-nowrap ${t.muted}`}>
-                                {formatDate(item.createdAt, true)}
-                              </td>
-                              <td className="py-3.5 pl-4 text-right whitespace-nowrap">
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    openItem();
-                                  }}
-                                  className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors cursor-pointer"
-                                >
-                                  Ouvrir
-                                </button>
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* QUOTES TAB */}
-          {activeTab === 'quotes' && (
-            <div className="max-w-[1360px] space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <h2 className={`text-lg font-bold ${t.heading}`}>Demandes de devis</h2>
-                  <p className={`text-xs mt-0.5 ${t.muted}`}>
-                    Suivez, mettez à jour et répondez aux demandes clients en direct.
-                  </p>
-                </div>
-
-                <div className={`flex items-center gap-1 p-1 rounded-xl border overflow-x-auto ${t.card}`}>
-                  {(
-                    [
-                      { id: 'all', label: `Tous (${quotes.length})` },
-                      { id: 'new', label: `Non traités (${newQuotesCount})` },
-                      { id: 'reviewed', label: 'En cours' },
-                      { id: 'contacted', label: 'En attente' },
-                      { id: 'closed', label: 'Traités' },
-                    ] as { id: StatusFilter; label: string }[]
-                  ).map((f) => (
-                    <button
-                      key={f.id}
-                      type="button"
-                      onClick={() => setStatusFilter(f.id)}
-                      className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                        statusFilter === f.id ? 'bg-blue-600 text-white' : `${t.muted} hover:text-blue-600`
-                      }`}
-                    >
-                      {f.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className={`border rounded-2xl overflow-hidden ${t.card}`}>
-                {isLoadingData ? (
-                  <div className="p-6 space-y-3">
-                    {[1, 2, 3].map((n) => (
-                      <div key={n} className={`h-16 rounded-xl animate-pulse ${t.subSurface}`} />
-                    ))}
-                  </div>
-                ) : filteredQuotes.length === 0 ? (
-                  <div className="py-20 px-4 text-center">
-                    <FileText className={`mx-auto mb-3 ${t.muted}`} size={34} />
-                    <p className={`text-sm font-semibold ${t.heading}`}>Aucune demande de devis trouvée</p>
-                    <p className={`text-xs mt-1 mb-4 ${t.muted}`}>
-                      Aucun élément ne correspond aux critères sélectionnés.
-                    </p>
-                    {(searchQuery || statusFilter !== 'all') && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSearchQuery('');
-                          setStatusFilter('all');
-                        }}
-                        className="px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-500 rounded-xl transition-colors cursor-pointer"
-                      >
-                        Réinitialiser les filtres
-                      </button>
-                    )}
-                  </div>
-                ) : (
-                  <div className={`grid grid-cols-1 lg:grid-cols-[340px_1fr] divide-y lg:divide-y-0 lg:divide-x ${t.divider}`}>
-                    <div className={`max-h-[680px] overflow-y-auto divide-y ${t.divider}`}>
-                      {filteredQuotes.map((quote) => {
-                        const isSelected = selectedQuote?.id === quote.id;
-                        const st = statusMeta(quote.status);
-                        return (
-                          <button
-                            key={quote.id}
-                            type="button"
-                            onClick={() => setSelectedQuoteId(quote.id)}
-                            className={`w-full text-left p-4 transition-colors cursor-pointer block ${
-                              isSelected ? (isDark ? 'bg-blue-600/10' : 'bg-blue-50/70') : t.rowHover
-                            }`}
-                          >
-                            <div className="flex items-start justify-between gap-2 mb-1">
-                              <span
-                                className={`font-semibold text-sm truncate ${
-                                  isSelected ? 'text-blue-600' : t.heading
-                                }`}
-                              >
-                                {quote.name}
-                              </span>
-                              <span className={`text-[11px] tabular-nums shrink-0 ${t.muted}`}>
-                                {formatDate(quote.createdAt, true)}
-                              </span>
-                            </div>
-                            <p className={`text-xs font-medium truncate mb-2 ${t.muted}`}>{quote.serviceType}</p>
-                            <div className="flex items-center gap-2 text-xs">
-                              <span className={`inline-flex items-center gap-1 font-medium ${st.textClass}`}>
-                                {st.icon}
-                                {st.label}
-                              </span>
-                              <span aria-hidden="true" className={t.muted}>
-                                ·
-                              </span>
-                              <span className={`truncate tabular-nums ${t.muted}`}>{quote.budgetRange}</span>
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    {selectedQuote && (
-                      <div className="p-6 md:p-7 overflow-y-auto max-h-[680px]">
-                        <div className={`flex flex-wrap items-start justify-between gap-4 pb-6 border-b ${t.divider}`}>
-                          <div>
-                            <h3 className={`text-xl font-bold ${t.heading}`}>{selectedQuote.name}</h3>
-                            <div className={`flex flex-wrap items-center gap-2 text-xs mt-1.5 ${t.muted}`}>
-                              <span>{selectedQuote.email}</span>
-                              <span aria-hidden="true">·</span>
-                              <span className="tabular-nums">{formatDate(selectedQuote.createdAt)}</span>
-                            </div>
-                          </div>
-
-                          <div className="flex flex-wrap items-center gap-2">
-                            <select
-                              value={selectedQuote.status}
-                              onChange={(e) => handleStatusChange('quotes', selectedQuote.id, e.target.value)}
-                              className={`text-xs font-semibold border rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer ${t.input}`}
-                            >
-                              <option value="new">Non traité</option>
-                              <option value="reviewed">En cours</option>
-                              <option value="contacted">En attente de réponse</option>
-                              <option value="closed">Traité</option>
-                            </select>
-
-                            <a
-                              href={`mailto:${selectedQuote.email}?subject=RE: Demande de devis - ${selectedQuote.serviceType}`}
-                              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-500 rounded-xl transition-colors whitespace-nowrap"
-                            >
-                              <Reply size={14} />
-                              Répondre par email
-                            </a>
-
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setPendingDelete({
-                                  collection: 'quotes',
-                                  id: selectedQuote.id,
-                                  label: `le devis de ${selectedQuote.name}`,
-                                })
-                              }
-                              className={`p-2 border rounded-xl transition-colors cursor-pointer ${t.subSurface} ${t.muted} hover:text-rose-600 hover:border-rose-300`}
-                              title="Supprimer ce devis"
-                            >
-                              <Trash2 size={15} />
-                            </button>
-                          </div>
-                        </div>
-
-                        <div className={`grid grid-cols-1 sm:grid-cols-2 gap-6 py-5 border-b ${t.divider}`}>
-                          <div>
-                            <p className={`text-xs font-medium mb-1 ${t.muted}`}>Service demandé</p>
-                            <p className={`text-sm font-bold ${t.heading}`}>{selectedQuote.serviceType}</p>
-                          </div>
-                          <div>
-                            <p className={`text-xs font-medium mb-1 ${t.muted}`}>Budget estimatif</p>
-                            <p className={`text-sm font-semibold tabular-nums ${t.heading}`}>
-                              {selectedQuote.budgetRange}
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="py-5">
-                          <p className={`text-xs font-medium mb-2 ${t.muted}`}>Détails du projet</p>
-                          <p
-                            className={`text-sm leading-relaxed whitespace-pre-wrap border rounded-xl p-4 ${t.subSurface} ${t.heading}`}
-                          >
-                            {selectedQuote.details}
-                          </p>
-                        </div>
-
-                        <QuoteDiscussion
-                          quoteId={selectedQuote.id}
-                          currentUserEmail={user.email || ''}
-                          isAdmin={true}
-                          darkMode={isDark}
-                        />
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* MESSAGES TAB */}
-          {activeTab === 'messages' && (
-            <div className="max-w-[1360px] space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <h2 className={`text-lg font-bold ${t.heading}`}>Messages clients</h2>
-                  <p className={`text-xs mt-0.5 ${t.muted}`}>
-                    Consultez et traitez les messages envoyés depuis le formulaire de contact.
-                  </p>
-                </div>
-
-                <div className={`flex items-center gap-1 p-1 rounded-xl border overflow-x-auto ${t.card}`}>
-                  {(
-                    [
-                      { id: 'all', label: `Tous (${messages.length})` },
-                      { id: 'new', label: `Non traités (${newMessagesCount})` },
-                      { id: 'reviewed', label: 'En cours' },
-                      { id: 'contacted', label: 'En attente' },
-                      { id: 'closed', label: 'Traités' },
-                    ] as { id: StatusFilter; label: string }[]
-                  ).map((f) => (
-                    <button
-                      key={f.id}
-                      type="button"
-                      onClick={() => setStatusFilter(f.id)}
-                      className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                        statusFilter === f.id ? 'bg-blue-600 text-white' : `${t.muted} hover:text-blue-600`
-                      }`}
-                    >
-                      {f.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className={`border rounded-2xl overflow-hidden ${t.card}`}>
-                {isLoadingData ? (
-                  <div className="p-6 space-y-3">
-                    {[1, 2, 3].map((n) => (
-                      <div key={n} className={`h-16 rounded-xl animate-pulse ${t.subSurface}`} />
-                    ))}
-                  </div>
-                ) : filteredMessages.length === 0 ? (
-                  <div className="py-20 px-4 text-center">
-                    <MessageSquare className={`mx-auto mb-3 ${t.muted}`} size={34} />
-                    <p className={`text-sm font-semibold ${t.heading}`}>Aucun message trouvé</p>
-                    <p className={`text-xs mt-1 mb-4 ${t.muted}`}>
-                      Aucun message ne correspond aux critères sélectionnés.
-                    </p>
-                    {(searchQuery || statusFilter !== 'all') && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSearchQuery('');
-                          setStatusFilter('all');
-                        }}
-                        className="px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-500 rounded-xl transition-colors cursor-pointer"
-                      >
-                        Réinitialiser les filtres
-                      </button>
-                    )}
-                  </div>
-                ) : (
-                  <div className={`grid grid-cols-1 lg:grid-cols-[340px_1fr] divide-y lg:divide-y-0 lg:divide-x ${t.divider}`}>
-                    <div className={`max-h-[680px] overflow-y-auto divide-y ${t.divider}`}>
-                      {filteredMessages.map((msg) => {
-                        const isSelected = selectedMessage?.id === msg.id;
-                        const st = statusMeta(msg.status);
-                        return (
-                          <button
-                            key={msg.id}
-                            type="button"
-                            onClick={() => setSelectedMessageId(msg.id)}
-                            className={`w-full text-left p-4 transition-colors cursor-pointer block ${
-                              isSelected ? (isDark ? 'bg-blue-600/10' : 'bg-blue-50/70') : t.rowHover
-                            }`}
-                          >
-                            <div className="flex items-start justify-between gap-2 mb-1">
-                              <span
-                                className={`font-semibold text-sm truncate ${
-                                  isSelected ? 'text-blue-600' : t.heading
-                                }`}
-                              >
-                                {msg.name}
-                              </span>
-                              <span className={`text-[11px] tabular-nums shrink-0 ${t.muted}`}>
-                                {formatDate(msg.createdAt, true)}
-                              </span>
-                            </div>
-                            <p className={`text-xs font-medium truncate mb-2 ${t.muted}`}>
-                              {msg.subject || 'Sans objet'}
-                            </p>
-                            <div className="flex items-center justify-between gap-2">
-                              <span className={`inline-flex items-center gap-1 text-xs font-medium ${st.textClass}`}>
-                                {st.icon}
-                                {st.label}
-                              </span>
-                              <div className="flex items-center gap-1.5">
-                                {msg.aiReply && (
-                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-600 text-[10px] font-semibold">
-                                    <Bot size={10} />
-                                    IA
-                                  </span>
-                                )}
-                                {msg.appointmentId && (
-                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-600 text-[10px] font-semibold">
-                                    <Calendar size={10} />
-                                    RDV
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    {selectedMessage && (
-                      <div className="p-6 md:p-7 overflow-y-auto max-h-[680px]">
-                        <div className={`flex flex-wrap items-start justify-between gap-4 pb-6 border-b ${t.divider}`}>
-                          <div>
-                            <h3 className={`text-xl font-bold ${t.heading}`}>{selectedMessage.name}</h3>
-                            <div className={`flex flex-wrap items-center gap-2 text-xs mt-1.5 ${t.muted}`}>
-                              <span>{selectedMessage.email}</span>
-                              <span aria-hidden="true">·</span>
-                              <span className="tabular-nums">{formatDate(selectedMessage.createdAt)}</span>
-                            </div>
-                          </div>
-
-                          <div className="flex flex-wrap items-center gap-2">
-                            <select
-                              value={selectedMessage.status}
-                              onChange={(e) => handleStatusChange('messages', selectedMessage.id, e.target.value)}
-                              className={`text-xs font-semibold border rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer ${t.input}`}
-                            >
-                              <option value="new">Non traité</option>
-                              <option value="reviewed">En cours</option>
-                              <option value="contacted">En attente de réponse</option>
-                              <option value="closed">Traité</option>
-                            </select>
-
-                            <a
-                              href={`mailto:${selectedMessage.email}?subject=RE: ${selectedMessage.subject || 'Votre message'}`}
-                              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-500 rounded-xl transition-colors whitespace-nowrap"
-                            >
-                              <Reply size={14} />
-                              Répondre par email
-                            </a>
-
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setPendingDelete({
-                                  collection: 'messages',
-                                  id: selectedMessage.id,
-                                  label: `le message de ${selectedMessage.name}`,
-                                })
-                              }
-                              className={`p-2 border rounded-xl transition-colors cursor-pointer ${t.subSurface} ${t.muted} hover:text-rose-600 hover:border-rose-300`}
-                              title="Supprimer ce message"
-                            >
-                              <Trash2 size={15} />
-                            </button>
-                          </div>
-                        </div>
-
-                        <div className={`py-5 border-b ${t.divider}`}>
-                          <p className={`text-xs font-medium mb-1 ${t.muted}`}>Objet</p>
-                          <p className={`text-base font-bold ${t.heading}`}>
-                            {selectedMessage.subject || 'Sans objet'}
-                          </p>
-                        </div>
-
-                        <div className="py-5">
-                          <p className={`text-xs font-medium mb-2 ${t.muted}`}>Message</p>
-                          <p
-                            className={`text-sm leading-relaxed whitespace-pre-wrap border rounded-xl p-4 ${t.subSurface} ${t.heading}`}
-                          >
-                            {selectedMessage.message}
-                          </p>
-
-                          <AiMessageAgentPanel
-                            message={selectedMessage}
-                            existingAppointments={appointments}
-                            calendarEvents={calendarEvents}
-                            workspaceToken={workspaceToken}
-                            onConnectWorkspace={handleConnectWorkspace}
-                            isDark={isDark}
-                            onJumpToAppointments={() => setActiveTab('appointments')}
-                          />
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* APPOINTMENTS & AI AGENT TAB */}
-          {activeTab === 'appointments' && (
-            <div className="max-w-[1360px] space-y-5">
-              {/* Batch Confirmation Modal for Gmail & Google Calendar */}
-              {pendingBatchConfirm && (
-                <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
-                  <div
-                    className={`border rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 ${
-                      isDark ? 'bg-slate-900 border-white/15 text-white' : 'bg-white border-slate-200 text-slate-900'
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-9 h-9 rounded-xl bg-cyan-500/15 text-cyan-500 flex items-center justify-center shrink-0">
-                          <ShieldCheck size={18} />
-                        </div>
-                        <div>
-                          <h4 className="text-sm font-bold">
-                            Confirmer l’automatisation Gmail &amp; Calendar ({pendingBatchConfirm.length})
-                          </h4>
-                          <p className={`text-[11px] ${t.muted}`}>
-                            Ces réponses seront envoyées depuis votre Gmail et les rendez-vous ajoutés à votre Google Calendar.
-                          </p>
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setPendingBatchConfirm(null)}
-                        className={`p-1 rounded-lg ${t.muted} hover:text-rose-500 cursor-pointer`}
-                      >
-                        <X size={16} />
-                      </button>
-                    </div>
-
-                    <div className="max-h-60 overflow-y-auto space-y-2.5">
-                      {pendingBatchConfirm.map((item) => (
-                        <div key={item.messageId} className={`rounded-xl border p-3 text-xs ${t.subSurface}`}>
-                          <p className="font-bold">{item.clientName} ({item.clientEmail})</p>
-                          <p className={t.muted}>Gmail : {item.suggestedSubject}</p>
-                          {item.appointment?.shouldSchedule && (
-                            <p className="text-emerald-500 font-semibold mt-1">
-                              Calendar : {item.appointment.title} — {item.appointment.date} à {item.appointment.time}
-                            </p>
-                          )}
-                        </div>
+                <div className={`border rounded-2xl overflow-hidden ${t.card}`}>
+                  {isLoadingData ? (
+                    <div className="p-6 space-y-3">
+                      {[1, 2, 3].map((n) => (
+                        <div key={n} className={`h-16 rounded-xl animate-pulse ${t.subSurface}`} />
                       ))}
                     </div>
-
-                    <div className="flex justify-end gap-2 pt-1">
-                      <button
-                        type="button"
-                        onClick={() => setPendingBatchConfirm(null)}
-                        className={`px-4 py-2 text-xs font-semibold rounded-xl border cursor-pointer ${t.subSurface} ${t.heading}`}
-                      >
-                        Annuler
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => executeBatchProposals(pendingBatchConfirm)}
-                        className="px-4 py-2 text-xs font-semibold text-white bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 rounded-xl shadow-md cursor-pointer"
-                      >
-                        Confirmer et exécuter ({pendingBatchConfirm.length})
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Google Workspace Live Sync Status Card */}
-              <div className={`border rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4 ${t.card}`}>
-                <div className="flex items-center gap-3 min-w-0">
-                  <div
-                    className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                      workspaceToken ? 'bg-emerald-500/15 text-emerald-500' : 'bg-amber-500/15 text-amber-500'
-                    }`}
-                  >
-                    <Bot size={18} />
-                  </div>
-                  <div className="min-w-0">
-                    <p className={`text-sm font-bold ${t.heading}`}>
-                      {workspaceToken
-                        ? 'Agent connecté à Gmail & Google Calendar (Filtre anti-newsletter actif)'
-                        : 'Connectez Gmail & Google Calendar pour l’automatisation complète'}
-                    </p>
-                    <p className={`text-xs truncate ${t.muted}`}>
-                      {workspaceToken
-                        ? `${gmailScanStats.scannedCount} e-mail(s) scannés · ${gmailScanStats.excludedHeadersCount} newsletter(s) exclue(s) · ${unreadGmail.length} candidat(s) · ${calendarEvents.length} événement(s) Calendar`
-                        : 'Scanne tous vos e-mails, exclut les newsletters et ne garde que Clients, Propositions & Stages/Emplois.'}
-                    </p>
-                  </div>
-                </div>
-
-                {workspaceToken ? (
-                  <button
-                    type="button"
-                    onClick={() => syncWorkspaceData()}
-                    disabled={isSyncingWorkspace}
-                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-semibold cursor-pointer ${t.subSurface} ${t.heading}`}
-                  >
-                    <RefreshCw size={13} className={isSyncingWorkspace ? 'animate-spin' : ''} />
-                    <span>Actualiser Gmail &amp; Calendar</span>
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={handleConnectWorkspace}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white text-slate-800 border border-slate-300 hover:bg-slate-50 text-xs font-semibold shadow-xs cursor-pointer"
-                  >
-                    <span>Sign in with Google</span>
-                  </button>
-                )}
-              </div>
-
-              {/* Top Actions & Batch AI Triage */}
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <h2 className={`text-lg font-bold ${t.heading}`}>Agenda des rendez-vous</h2>
-                  <p className={`text-xs mt-0.5 ${t.muted}`}>
-                    Scan complet Gmail &amp; messages : newsletters exclues, tri par Clients, Propositions &amp; Stages/Emplois.
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <label
-                    className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-[11px] font-semibold cursor-pointer select-none ${t.subSurface} ${t.heading}`}
-                    title="Inclure également les e-mails déjà traités lors du scan"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={includeProcessedInScan}
-                      onChange={(e) => setIncludeProcessedInScan(e.target.checked)}
-                      className="rounded border-slate-300 text-cyan-500 focus:ring-cyan-500"
-                    />
-                    <span>Inclure déjà traités</span>
-                  </label>
-
-                  <button
-                    type="button"
-                    onClick={handleBatchAiTriage}
-                    disabled={isBatchTriaging}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 disabled:opacity-50 text-white text-xs font-semibold shadow-md shadow-blue-500/25 transition-all cursor-pointer whitespace-nowrap"
-                  >
-                    {isBatchTriaging ? (
-                      <Loader2 size={14} className="animate-spin" />
-                    ) : (
-                      <Filter size={14} />
-                    )}
-                    <span>
-                      {isBatchTriaging
-                        ? 'Scan & filtrage en cours...'
-                        : workspaceToken
-                          ? `Scanner tous les mails (${unreadGmail.length} + ${
-                              messages.filter((m) =>
-                                includeProcessedInScan
-                                  ? m.status !== 'closed'
-                                  : m.status === 'new' && !m.appointmentId
-                              ).length
-                            })`
-                          : `Filtrer & analyser (${
-                              messages.filter((m) =>
-                                includeProcessedInScan
-                                  ? m.status !== 'closed'
-                                  : m.status === 'new' && !m.appointmentId
-                              ).length
-                            })`}
-                    </span>
-                  </button>
-
-                  <div className={`flex items-center gap-1 p-1 rounded-xl border overflow-x-auto ${t.card}`}>
-                    {(
-                      [
-                        { id: 'all', label: `Tous (${appointments.length})` },
-                        { id: 'scheduled', label: 'Planifiés' },
-                        { id: 'confirmed', label: 'Confirmés' },
-                        { id: 'completed', label: 'Terminés' },
-                        { id: 'cancelled', label: 'Annulés' },
-                      ] as { id: AppointmentFilter; label: string }[]
-                    ).map((f) => (
-                      <button
-                        key={f.id}
-                        type="button"
-                        onClick={() => setAppointmentFilter(f.id)}
-                        className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                          appointmentFilter === f.id
-                            ? 'bg-blue-600 text-white'
-                            : `${t.muted} hover:text-blue-600`
-                        }`}
-                      >
-                        {f.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              {/* 4 Compact Appointment KPI Cards */}
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                {[
-                  {
-                    label: 'Total rendez-vous',
-                    value: appointments.length,
-                    icon: <Calendar size={16} />,
-                    tone: 'text-sky-500 bg-sky-500/15',
-                  },
-                  {
-                    label: 'À venir',
-                    value: upcomingAppointmentsCount,
-                    icon: <Clock size={16} />,
-                    tone: 'text-amber-500 bg-amber-500/15',
-                  },
-                  {
-                    label: 'Confirmés',
-                    value: appointments.filter((a) => a.status === 'confirmed').length,
-                    icon: <CalendarCheck2 size={16} />,
-                    tone: 'text-emerald-500 bg-emerald-500/15',
-                  },
-                  {
-                    label: 'Créés par l’IA',
-                    value: aiAppointmentsCount,
-                    icon: <Bot size={16} />,
-                    tone: 'text-cyan-500 bg-cyan-500/15',
-                  },
-                ].map((stat) => (
-                  <div key={stat.label} className={`border rounded-2xl p-4 flex items-center gap-3.5 ${t.card}`}>
-                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${stat.tone}`}>
-                      {stat.icon}
-                    </div>
-                    <div>
-                      <p className={`text-xl font-bold tabular-nums ${t.heading}`}>{stat.value}</p>
-                      <p className={`text-xs font-medium ${t.muted}`}>{stat.label}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Scan & Newsletter Exclusion Summary + Categorized AI Proposals Review Panel */}
-              {(hasCompletedScan || batchProposals.length > 0) && (() => {
-                const clientCount = batchProposals.filter((p) => p.category === 'client').length;
-                const propCount = batchProposals.filter((p) => p.category === 'proposition').length;
-                const emploiCount = batchProposals.filter((p) => p.category === 'emploi_stage').length;
-                const visibleProposals =
-                  triageCategoryFilter === 'all'
-                    ? batchProposals
-                    : batchProposals.filter((p) => p.category === triageCategoryFilter);
-                const totalExcluded =
-                  gmailScanStats.excludedHeadersCount + gmailScanStats.excludedAiCount;
-
-                const categoryBadge = (cat: TriageCategory) => {
-                  switch (cat) {
-                    case 'proposition':
-                      return {
-                        label: 'Proposition',
-                        cls: 'bg-violet-500/15 text-violet-500 border border-violet-500/25',
-                      };
-                    case 'emploi_stage':
-                      return {
-                        label: 'Stage / Emploi',
-                        cls: 'bg-amber-500/15 text-amber-500 border border-amber-500/25',
-                      };
-                    default:
-                      return {
-                        label: 'Client',
-                        cls: 'bg-cyan-500/15 text-cyan-500 border border-cyan-500/25',
-                      };
-                  }
-                };
-
-                return (
-                  <div className={`border rounded-2xl p-5 space-y-4 ${t.card}`}>
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                          <Filter size={17} className="text-cyan-500" />
-                          <h3 className={`text-sm font-bold ${t.heading}`}>
-                            Boîte filtrée — Clients, Propositions &amp; Stages/Emplois ({batchProposals.length})
-                          </h3>
-                        </div>
-                        <p className={`text-[11px] ${t.muted}`}>
-                          {gmailScanStats.scannedCount > 0
-                            ? `${gmailScanStats.scannedCount} e-mail(s) Gmail scannés · `
-                            : ''}
-                          <span className="font-semibold text-rose-500">
-                            {totalExcluded} newsletter(s) &amp; mails automatiques exclus
-                          </span>{' '}
-                          · {batchProposals.length} message(s) pertinent(s) affiché(s)
-                        </p>
-                      </div>
-
-                      <div className="flex items-center gap-3">
-                        {visibleProposals.length > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => requestBatchApprove(visibleProposals)}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-cyan-500 to-blue-600 text-white text-xs font-semibold cursor-pointer shadow-sm"
-                          >
-                            <Check size={12} />
-                            <span>Tout approuver ({visibleProposals.length})</span>
-                          </button>
-                        )}
+                  ) : filteredQuotes.length === 0 ? (
+                    <div className="py-20 px-4 text-center">
+                      <FileText className={`mx-auto mb-3 ${t.muted}`} size={34} />
+                      <p className={`text-sm font-semibold ${t.heading}`}>Aucune demande de devis trouvée</p>
+                      <p className={`text-xs mt-1 mb-4 ${t.muted}`}>
+                        Aucun élément ne correspond aux critères sélectionnés.
+                      </p>
+                      {(searchQuery || statusFilter !== 'all') && (
                         <button
                           type="button"
                           onClick={() => {
-                            setBatchProposals([]);
-                            setHasCompletedScan(false);
+                            setSearchQuery('');
+                            setStatusFilter('all');
                           }}
-                          className={`text-xs font-semibold ${t.muted} hover:text-rose-500 cursor-pointer`}
+                          className={`px-4 py-2 text-xs rounded-xl transition-colors cursor-pointer ${t.accentBtn}`}
                         >
-                          Fermer
+                          Réinitialiser les filtres
                         </button>
-                      </div>
+                      )}
                     </div>
-
-                    {/* Category Filter Pills */}
-                    <div className={`inline-flex flex-wrap items-center gap-1 p-1 rounded-xl border ${t.subSurface}`}>
-                      {(
-                        [
-                          { id: 'all', label: `Tous retenus (${batchProposals.length})` },
-                          { id: 'client', label: `Clients (${clientCount})` },
-                          { id: 'proposition', label: `Propositions (${propCount})` },
-                          { id: 'emploi_stage', label: `Stages & Emplois (${emploiCount})` },
-                        ] as { id: 'all' | TriageCategory; label: string }[]
-                      ).map((cat) => (
-                        <button
-                          key={cat.id}
-                          type="button"
-                          onClick={() => setTriageCategoryFilter(cat.id)}
-                          className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
-                            triageCategoryFilter === cat.id
-                              ? 'bg-slate-900 text-white'
-                              : `${t.muted} hover:text-cyan-500`
-                          }`}
-                        >
-                          {cat.label}
-                        </button>
-                      ))}
-                    </div>
-
-                    {visibleProposals.length === 0 ? (
-                      <div className={`rounded-xl border p-6 text-center ${t.subSurface}`}>
-                        <p className={`text-xs font-semibold ${t.heading}`}>
-                          Aucun message dans cette catégorie après exclusion des newsletters.
-                        </p>
-                      </div>
-                    ) : (
-                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                        {visibleProposals.map((prop) => {
-                          const src = messages.find((m) => m.id === prop.messageId);
-                          const displayName = src?.name || prop.clientName || 'Client';
-                          const displayEmail = src?.email || prop.clientEmail || '';
-                          const catInfo = categoryBadge(prop.category);
+                  ) : (
+                    <div className={`grid grid-cols-1 lg:grid-cols-[340px_1fr] divide-y lg:divide-y-0 lg:divide-x ${t.divider}`}>
+                      <div className={`max-h-[680px] overflow-y-auto divide-y ${t.divider}`}>
+                        {filteredQuotes.map((quote) => {
+                          const isSelected = selectedQuote?.id === quote.id;
+                          const st = statusMeta(quote.status);
                           return (
-                            <div key={prop.messageId} className={`rounded-xl border p-4 space-y-3 ${t.subSurface}`}>
-                              <div className="flex items-start justify-between gap-2">
-                                <div className="min-w-0">
-                                  <div className="flex flex-wrap items-center gap-1.5">
-                                    <p className={`text-sm font-bold truncate ${t.heading}`}>{displayName}</p>
-                                    <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${catInfo.cls}`}>
-                                      {catInfo.label}
-                                    </span>
-                                    <span
-                                      className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${
-                                        prop.source === 'gmail'
-                                          ? 'bg-rose-500/15 text-rose-500'
-                                          : 'bg-sky-500/15 text-sky-500'
-                                      }`}
-                                    >
-                                      {prop.source === 'gmail' ? (prop.isUnread ? 'Gmail · Non lu' : 'Gmail') : 'Site web'}
-                                    </span>
-                                  </div>
-                                  <p className={`text-[11px] truncate ${t.muted}`}>{displayEmail}</p>
-                                  {prop.originalSubject && (
-                                    <p className={`text-[11px] font-medium truncate mt-0.5 ${t.heading}`}>
-                                      Objet : {prop.originalSubject}
-                                    </p>
-                                  )}
-                                </div>
-                                <span className="px-2 py-0.5 rounded-md bg-cyan-500/15 text-cyan-500 text-[10px] font-bold uppercase shrink-0">
-                                  {prop.detectedService}
+                            <button
+                              key={quote.id}
+                              type="button"
+                              onClick={() => setSelectedQuoteId(quote.id)}
+                              className={`w-full text-left p-4 transition-colors cursor-pointer block ${
+                                isSelected ? t.selectedBg : t.rowHover
+                              }`}
+                            >
+                              <div className="flex items-start justify-between gap-2 mb-1">
+                                <span
+                                  className={`font-semibold text-sm truncate ${
+                                    isSelected ? t.selectedText : t.heading
+                                  }`}
+                                >
+                                  {quote.name}
+                                </span>
+                                <span className={`text-[11px] font-mono tabular-nums shrink-0 ${t.muted}`}>
+                                  {formatDate(quote.createdAt, true)}
                                 </span>
                               </div>
-
-                              <p className={`text-xs ${t.muted}`}>{prop.analysisSummary}</p>
-
-                              <div className={`text-xs p-3 rounded-lg border whitespace-pre-wrap max-h-28 overflow-y-auto ${t.card} ${t.heading}`}>
-                                {prop.replyDraft}
+                              <p className={`text-xs font-medium truncate mb-2 ${t.muted}`}>{quote.serviceType}</p>
+                              <div className="flex items-center gap-2 text-xs">
+                                <span className={`inline-flex items-center gap-1 font-medium ${st.textClass}`}>
+                                  {st.icon}
+                                  {st.label}
+                                </span>
+                                <span aria-hidden="true" className={t.muted}>
+                                  ·
+                                </span>
+                                <span className={`truncate font-mono tabular-nums ${t.muted}`}>{quote.budgetRange}</span>
                               </div>
-
-                              {prop.appointment?.shouldSchedule && (
-                                <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-emerald-500">
-                                  <CalendarCheck2 size={14} />
-                                  <span>
-                                    {prop.appointment.date} à {prop.appointment.time} ({prop.appointment.durationMinutes} min) ·{' '}
-                                    {prop.appointment.location}
-                                  </span>
-                                </div>
-                              )}
-
-                              <div className="flex items-center justify-end gap-2 pt-1">
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setBatchProposals((prev) => prev.filter((p) => p.messageId !== prop.messageId))
-                                  }
-                                  className={`px-3 py-1.5 rounded-lg border text-xs font-medium cursor-pointer ${t.card} ${t.muted}`}
-                                >
-                                  Ignorer
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => requestBatchApprove([prop])}
-                                  disabled={approvingBatchId === prop.messageId}
-                                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
-                                >
-                                  {approvingBatchId === prop.messageId ? (
-                                    <Loader2 size={12} className="animate-spin" />
-                                  ) : (
-                                    <Check size={12} />
-                                  )}
-                                  <span>
-                                    {workspaceToken ? 'Envoyer Gmail & Planifier Calendar' : 'Approuver réponse & RDV'}
-                                  </span>
-                                </button>
-                              </div>
-                            </div>
+                            </button>
                           );
                         })}
                       </div>
-                    )}
-                  </div>
-                );
-              })()}
 
-              {/* Appointments List */}
-              <div className={`border rounded-2xl overflow-hidden ${t.card}`}>
-                {filteredAppointments.length === 0 ? (
-                  <div className="py-16 px-4 text-center">
-                    <Calendar className={`mx-auto mb-3 ${t.muted}`} size={34} />
-                    <p className={`text-sm font-semibold ${t.heading}`}>Aucun rendez-vous trouvé</p>
-                    <p className={`text-xs mt-1 mb-4 ${t.muted}`}>
-                      Ouvrez un message client et lancez l’Agent IA pour proposer et enregistrer un rendez-vous.
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('messages')}
-                      className="px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-500 rounded-xl transition-colors cursor-pointer"
-                    >
-                      Aller aux messages clients
-                    </button>
-                  </div>
-                ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse">
-                      <thead>
-                        <tr className={`border-b text-[11px] uppercase tracking-wider font-semibold ${t.divider} ${t.muted}`}>
-                          <th className="py-3.5 px-5">Client</th>
-                          <th className="py-3.5 px-4">Rendez-vous &amp; Service</th>
-                          <th className="py-3.5 px-4">Créneau</th>
-                          <th className="py-3.5 px-4">Lieu / Format</th>
-                          <th className="py-3.5 px-4">Statut</th>
-                          <th className="py-3.5 px-5 text-right">Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody className={`divide-y text-sm ${t.divider}`}>
-                        {filteredAppointments.map((apt) => (
-                          <tr key={apt.id} className={`transition-colors ${t.rowHover}`}>
-                            <td className="py-4 px-5">
-                              <p className={`font-semibold text-sm ${t.heading}`}>{apt.clientName}</p>
-                              <p className={`text-xs ${t.muted}`}>{apt.clientEmail}</p>
-                            </td>
-                            <td className="py-4 px-4">
-                              <div className="flex items-center gap-2">
-                                <p className={`text-xs font-bold ${t.heading}`}>{apt.title}</p>
-                                {apt.createdByAi && (
-                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-500 text-[10px] font-semibold shrink-0">
-                                    <Bot size={10} />
-                                    IA
-                                  </span>
-                                )}
+                      <AnimatePresence mode="wait">
+                        {selectedQuote && (
+                          <motion.div
+                            key={selectedQuote.id}
+                            initial={{ opacity: 0, x: 10 }}
+                            animate={{ opacity: 1, x: 0 }}
+                            exit={{ opacity: 0, x: -6 }}
+                            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                            className="p-6 md:p-7 overflow-y-auto max-h-[680px]"
+                          >
+                            <div className={`flex flex-wrap items-start justify-between gap-4 pb-6 border-b ${t.divider}`}>
+                              <div>
+                                <div className="flex flex-wrap items-center gap-2.5">
+                                  <h3 className={`text-xl font-bold ${t.heading}`}>{selectedQuote.name}</h3>
+                                  <AnimatePresence mode="wait">
+                                    <motion.span
+                                      key={selectedQuote.status}
+                                      initial={{ opacity: 0, scale: 0.9 }}
+                                      animate={{ opacity: 1, scale: 1 }}
+                                      exit={{ opacity: 0, scale: 0.9 }}
+                                      transition={{ duration: 0.16 }}
+                                      className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${statusMeta(selectedQuote.status).pillClass}`}
+                                    >
+                                      {statusMeta(selectedQuote.status).icon}
+                                      {statusMeta(selectedQuote.status).label}
+                                    </motion.span>
+                                  </AnimatePresence>
+                                </div>
+                                <div className={`flex flex-wrap items-center gap-2 text-xs mt-1.5 ${t.muted}`}>
+                                  <span>{selectedQuote.email}</span>
+                                  <span aria-hidden="true">·</span>
+                                  <span className="font-mono tabular-nums">{formatDate(selectedQuote.createdAt)}</span>
+                                </div>
                               </div>
-                              <p className={`text-[11px] mt-0.5 ${t.muted}`}>{apt.serviceType}</p>
-                            </td>
-                            <td className="py-4 px-4 whitespace-nowrap">
-                              <p className={`text-xs font-bold tabular-nums ${t.heading}`}>{apt.date}</p>
-                              <p className={`text-[11px] tabular-nums ${t.muted}`}>
-                                {apt.time} · {apt.durationMinutes} min
-                              </p>
-                            </td>
-                            <td className="py-4 px-4">
-                              <p className={`text-xs font-medium flex items-center gap-1 ${t.heading}`}>
-                                <MapPin size={12} className="text-cyan-500 shrink-0" />
-                                <span>{apt.location}</span>
-                              </p>
-                              <p className={`text-[11px] ${t.muted}`}>{apt.meetingType}</p>
-                            </td>
-                            <td className="py-4 px-4">
-                              <select
-                                value={apt.status}
-                                onChange={(e) => handleStatusChange('appointments', apt.id, e.target.value)}
-                                className={`text-xs font-semibold border rounded-lg px-2.5 py-1.5 outline-none cursor-pointer ${t.input}`}
-                              >
-                                <option value="scheduled">Planifié</option>
-                                <option value="confirmed">Confirmé</option>
-                                <option value="completed">Terminé</option>
-                                <option value="cancelled">Annulé</option>
-                              </select>
-                            </td>
-                            <td className="py-4 px-5 text-right whitespace-nowrap">
-                              <div className="inline-flex items-center gap-1.5">
-                                {apt.googleCalendarLink && (
-                                  <a
-                                    href={apt.googleCalendarLink}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20 transition-colors inline-flex items-center gap-1"
-                                    title="Ouvrir dans Google Calendar"
-                                  >
-                                    <span>Calendar</span>
-                                    <ExternalLink size={11} />
-                                  </a>
-                                )}
-                                {apt.sourceMessageId && (
+
+                              <div className="flex flex-wrap items-center gap-2">
+                                {selectedQuote.status !== 'reviewed' && selectedQuote.status !== 'closed' && (
                                   <button
                                     type="button"
-                                    onClick={() => {
-                                      setSelectedMessageId(apt.sourceMessageId || null);
-                                      setActiveTab('messages');
-                                    }}
-                                    className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg border transition-colors cursor-pointer ${t.subSurface} ${t.heading}`}
-                                    title="Voir le message d’origine"
+                                    onClick={() => handleStatusChange('quotes', selectedQuote.id, 'reviewed')}
+                                    className={`px-3 py-2 text-xs font-semibold rounded-xl border transition-colors whitespace-nowrap cursor-pointer ${t.subSurface} ${t.heading} hover:border-amber-400/50`}
                                   >
-                                    Message
+                                    Prendre en charge
                                   </button>
                                 )}
+                                {selectedQuote.status !== 'closed' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleStatusChange('quotes', selectedQuote.id, 'closed')}
+                                    className={`px-3 py-2 text-xs font-semibold rounded-xl border transition-colors whitespace-nowrap cursor-pointer inline-flex items-center gap-1.5 ${
+                                      isDark
+                                        ? 'bg-emerald-500/15 border-emerald-400/30 text-emerald-200 hover:bg-emerald-500/25'
+                                        : 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100'
+                                    }`}
+                                  >
+                                    <CheckCircle2 size={13} />
+                                    Marquer traité
+                                  </button>
+                                )}
+
+                                <select
+                                  value={selectedQuote.status}
+                                  onChange={(e) => handleStatusChange('quotes', selectedQuote.id, e.target.value)}
+                                  className={`text-xs font-semibold border rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-sky-400/50 cursor-pointer ${t.input}`}
+                                >
+                                  <option value="new" className={t.option}>Non traité</option>
+                                  <option value="reviewed" className={t.option}>En cours</option>
+                                  <option value="contacted" className={t.option}>En attente de réponse</option>
+                                  <option value="closed" className={t.option}>Traité</option>
+                                </select>
+
+                                <a
+                                  href={`mailto:${selectedQuote.email}?subject=RE: Demande de devis - ${selectedQuote.serviceType}`}
+                                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs rounded-xl transition-colors whitespace-nowrap ${t.accentBtn}`}
+                                >
+                                  <Reply size={14} />
+                                  Répondre par email
+                                </a>
+
                                 <button
                                   type="button"
                                   onClick={() =>
                                     setPendingDelete({
-                                      collection: 'appointments',
-                                      id: apt.id,
-                                      label: `le rendez-vous de ${apt.clientName}`,
+                                      collection: 'quotes',
+                                      id: selectedQuote.id,
+                                      label: `le devis de ${selectedQuote.name}`,
                                     })
                                   }
-                                  className={`p-1.5 border rounded-lg transition-colors cursor-pointer ${t.subSurface} ${t.muted} hover:text-rose-600 hover:border-rose-300`}
-                                  title="Supprimer ce rendez-vous"
+                                  className={`p-2 border rounded-xl transition-colors cursor-pointer ${t.subSurface} ${t.muted} hover:text-rose-400 hover:border-rose-400/40`}
+                                  title="Supprimer ce devis"
                                 >
-                                  <Trash2 size={14} />
+                                  <Trash2 size={15} />
                                 </button>
                               </div>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
+                            </div>
 
-              {/* Synced Google Calendar Upcoming Events Preview */}
-              {workspaceToken && calendarEvents.length > 0 && (
-                <div className={`border rounded-2xl p-5 space-y-3 ${t.card}`}>
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <CalendarCheck2 size={16} className="text-emerald-500" />
-                      <h3 className={`text-sm font-bold ${t.heading}`}>
-                        Événements à venir sur votre Google Calendar ({calendarEvents.length})
-                      </h3>
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-                    {calendarEvents.slice(0, 6).map((ev) => (
-                      <div key={ev.id} className={`rounded-xl border p-3.5 space-y-1.5 ${t.subSurface}`}>
-                        <div className="flex items-start justify-between gap-2">
-                          <p className={`text-xs font-bold line-clamp-1 ${t.heading}`}>{ev.summary}</p>
-                          {ev.htmlLink && (
-                            <a
-                              href={ev.htmlLink}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-cyan-500 hover:text-cyan-400 shrink-0"
-                              title="Ouvrir dans Google Calendar"
-                            >
-                              <ExternalLink size={12} />
-                            </a>
-                          )}
-                        </div>
-                        <p className={`text-[11px] font-semibold tabular-nums ${t.muted}`}>
-                          {ev.date} · {ev.time} ({ev.durationMinutes} min)
-                        </p>
-                        {ev.location && (
-                          <p className={`text-[11px] truncate ${t.muted}`}>
-                            <MapPin size={10} className="inline mr-1 text-cyan-500" />
-                            {ev.location}
-                          </p>
+                            <div className={`grid grid-cols-1 sm:grid-cols-2 gap-6 py-5 border-b ${t.divider}`}>
+                              <div>
+                                <p className={`text-xs font-medium mb-1 ${t.muted}`}>Service demandé</p>
+                                <p className={`text-sm font-bold ${t.heading}`}>{selectedQuote.serviceType}</p>
+                              </div>
+                              <div>
+                                <p className={`text-xs font-medium mb-1 ${t.muted}`}>Budget estimatif</p>
+                                <p className={`text-sm font-semibold font-mono tabular-nums ${t.heading}`}>
+                                  {selectedQuote.budgetRange}
+                                </p>
+                              </div>
+                            </div>
+
+                            <div className="py-5">
+                              <p className={`text-xs font-medium mb-2 ${t.muted}`}>Détails du projet</p>
+                              <p
+                                className={`text-sm leading-relaxed whitespace-pre-wrap border rounded-xl p-4 ${t.subSurface} ${t.heading}`}
+                              >
+                                {selectedQuote.details}
+                              </p>
+                            </div>
+
+                            <QuoteDiscussion
+                              quoteId={selectedQuote.id}
+                              currentUserEmail={user.email || ''}
+                              isAdmin={true}
+                              darkMode={isDark}
+                            />
+                          </motion.div>
                         )}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* PAGES CMS TAB */}
-          {activeTab === 'pages' && (
-            <div className="max-w-[1360px] space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <h2 className={`text-lg font-bold ${t.heading}`}>
-                    Éditeur de contenu : {PAGES_CONFIG[selectedPage].title}
-                  </h2>
-                  <p className={`text-xs mt-0.5 ${t.muted}`}>{PAGES_CONFIG[selectedPage].description}</p>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  {hasUnsavedPageChanges && (
-                    <span className="text-xs font-semibold text-amber-600 mr-2">
-                      Modifications non enregistrées
-                    </span>
+                      </AnimatePresence>
+                    </div>
                   )}
-                  <button
-                    type="button"
-                    onClick={resetPageToDefaults}
-                    className={`px-3.5 py-2 text-xs font-semibold rounded-xl border transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${t.card} ${t.muted} hover:text-blue-600`}
-                  >
-                    <RotateCcw size={14} />
-                    Par défaut
-                  </button>
-                  <button
-                    type="button"
-                    onClick={savePage}
-                    disabled={isSavingPage || isLoadingPage}
-                    className="px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-500 disabled:opacity-50 rounded-xl shadow-sm shadow-blue-500/20 transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
-                  >
-                    {isSavingPage ? (
-                      <div className="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" />
-                    ) : (
-                      <Save size={14} />
-                    )}
-                    Enregistrer
-                  </button>
                 </div>
-              </div>
+              </motion.div>
+            )}
 
-              <div
-                className={`border rounded-2xl overflow-hidden grid grid-cols-1 lg:grid-cols-[240px_1fr] divide-y lg:divide-y-0 lg:divide-x ${t.card} ${t.divider}`}
+            {/* MESSAGES TAB */}
+            {activeTab === 'messages' && (
+              <motion.div
+                key="tab-messages"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                className="max-w-[1360px] space-y-5"
               >
-                <div className={`p-4 ${isDark ? 'bg-white/[0.04]' : 'bg-white/45'}`}>
-                  <p className={`text-xs font-semibold px-3 mb-2 ${t.muted}`}>Pages du site</p>
-                  <div className="flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible">
-                    {Object.keys(PAGES_CONFIG).map((slug) => {
-                      const isActive = selectedPage === slug;
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <h2 className={`text-lg font-bold ${t.heading}`}>Messages clients</h2>
+                    <p className={`text-xs mt-0.5 ${t.muted}`}>
+                      Consultez et traitez les messages envoyés depuis le formulaire de contact.
+                    </p>
+                  </div>
+
+                  <div className={`flex items-center gap-1 p-1 rounded-xl border overflow-x-auto ${t.subSurface}`}>
+                    {(
+                      [
+                        { id: 'all', label: `Tous (${messages.length})` },
+                        { id: 'new', label: `Non traités (${newMessagesCount})` },
+                        { id: 'reviewed', label: 'En cours' },
+                        { id: 'contacted', label: 'En attente' },
+                        { id: 'closed', label: 'Traités' },
+                      ] as { id: StatusFilter; label: string }[]
+                    ).map((f) => {
+                      const active = statusFilter === f.id;
                       return (
                         <button
-                          key={slug}
+                          key={f.id}
                           type="button"
-                          onClick={() => setSelectedPage(slug)}
-                          className={`text-left px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all whitespace-nowrap shrink-0 cursor-pointer flex items-center justify-between ${
-                            isActive
-                              ? 'bg-slate-900 text-white shadow-sm'
-                              : isDark
-                                ? 'text-slate-300 hover:text-white hover:bg-white/10'
-                                : 'text-slate-700 hover:text-slate-900 hover:bg-white/70'
+                          onClick={() => setStatusFilter(f.id)}
+                          className={`relative px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                            active ? (isDark ? 'text-slate-950' : 'text-white') : `${t.muted} ${t.pillHover}`
                           }`}
                         >
-                          <span>{PAGES_CONFIG[slug].title}</span>
-                          {isActive && <ChevronRight size={15} className="hidden lg:block" />}
+                          {active && (
+                            <motion.div
+                              layoutId="messages-status-pill"
+                              transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                              className={`absolute inset-0 rounded-lg ${isDark ? 'bg-white' : 'bg-sky-600'}`}
+                            />
+                          )}
+                          <span className="relative z-10">{f.label}</span>
                         </button>
                       );
                     })}
                   </div>
                 </div>
 
-                <div className="p-6 md:p-8 max-h-[700px] overflow-y-auto">
-                  {isLoadingPage ? (
-                    <div className="space-y-4">
-                      {[1, 2, 3, 4].map((n) => (
-                        <div key={n} className={`h-14 rounded-xl animate-pulse ${t.subSurface}`} />
+                <div className={`border rounded-2xl overflow-hidden ${t.card}`}>
+                  {isLoadingData ? (
+                    <div className="p-6 space-y-3">
+                      {[1, 2, 3].map((n) => (
+                        <div key={n} className={`h-16 rounded-xl animate-pulse ${t.subSurface}`} />
                       ))}
                     </div>
+                  ) : filteredMessages.length === 0 ? (
+                    <div className="py-20 px-4 text-center">
+                      <MessageSquare className={`mx-auto mb-3 ${t.muted}`} size={34} />
+                      <p className={`text-sm font-semibold ${t.heading}`}>Aucun message trouvé</p>
+                      <p className={`text-xs mt-1 mb-4 ${t.muted}`}>
+                        Aucun message ne correspond aux critères sélectionnés.
+                      </p>
+                      {(searchQuery || statusFilter !== 'all') && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSearchQuery('');
+                            setStatusFilter('all');
+                          }}
+                          className={`px-4 py-2 text-xs rounded-xl transition-colors cursor-pointer ${t.accentBtn}`}
+                        >
+                          Réinitialiser les filtres
+                        </button>
+                      )}
+                    </div>
                   ) : (
-                    <div className="space-y-5 max-w-3xl">
-                      {Object.keys(PAGES_CONFIG[selectedPage].defaultContent).map((key) => {
-                        const val = pageData[key] || '';
-                        const isImageField = key.toLowerCase().includes('image');
-                        const isLongText =
-                          !isImageField &&
-                          (val.length > 65 ||
-                            key.toLowerCase().includes('desc') ||
-                            key.toLowerCase().includes('subtitle') ||
-                            key.toLowerCase().includes('histoire'));
-                        const label = FIELD_LABELS[key] || key.replace(/([A-Z])/g, ' $1').trim();
-
-                        return (
-                          <div key={key} className="space-y-1.5">
-                            <label className={`block text-xs font-semibold ${t.heading}`}>{label}</label>
-                            {isLongText ? (
-                              <textarea
-                                value={val}
-                                onChange={(e) => handlePageFieldChange(key, e.target.value)}
-                                rows={3}
-                                className={`w-full px-3.5 py-2.5 text-sm border rounded-xl focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 outline-none transition-all resize-y ${t.input}`}
-                              />
-                            ) : (
-                              <div className="flex items-center gap-3">
-                                <input
-                                  type="text"
-                                  value={val}
-                                  onChange={(e) => handlePageFieldChange(key, e.target.value)}
-                                  className={`flex-1 px-3.5 py-2.5 text-sm border rounded-xl focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 outline-none transition-all ${t.input}`}
-                                />
-                                {isImageField && val && (
-                                  <div className="w-16 h-10 rounded-lg border border-slate-200 bg-white flex items-center justify-center p-1 shrink-0 overflow-hidden">
-                                    <img
-                                      src={val}
-                                      alt={label}
-                                      referrerPolicy="no-referrer"
-                                      className="max-h-full max-w-full object-contain"
-                                    />
-                                  </div>
-                                )}
+                    <div className={`grid grid-cols-1 lg:grid-cols-[340px_1fr] divide-y lg:divide-y-0 lg:divide-x ${t.divider}`}>
+                      <div className={`max-h-[680px] overflow-y-auto divide-y ${t.divider}`}>
+                        {filteredMessages.map((msg) => {
+                          const isSelected = selectedMessage?.id === msg.id;
+                          const st = statusMeta(msg.status);
+                          return (
+                            <button
+                              key={msg.id}
+                              type="button"
+                              onClick={() => setSelectedMessageId(msg.id)}
+                              className={`w-full text-left p-4 transition-colors cursor-pointer block ${
+                                isSelected ? t.selectedBg : t.rowHover
+                              }`}
+                            >
+                              <div className="flex items-start justify-between gap-2 mb-1">
+                                <span
+                                  className={`font-semibold text-sm truncate ${
+                                    isSelected ? t.selectedText : t.heading
+                                  }`}
+                                >
+                                  {msg.name}
+                                </span>
+                                <span className={`text-[11px] font-mono tabular-nums shrink-0 ${t.muted}`}>
+                                  {formatDate(msg.createdAt, true)}
+                                </span>
                               </div>
-                            )}
-                          </div>
-                        );
-                      })}
+                              <p className={`text-xs font-medium truncate mb-2 ${t.muted}`}>
+                                {msg.subject || 'Sans objet'}
+                              </p>
+                              <div className="flex items-center justify-between gap-2">
+                                <span className={`inline-flex items-center gap-1 text-xs font-medium ${st.textClass}`}>
+                                  {st.icon}
+                                  {st.label}
+                                </span>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <AnimatePresence mode="wait">
+                        {selectedMessage && (
+                          <motion.div
+                            key={selectedMessage.id}
+                            initial={{ opacity: 0, x: 10 }}
+                            animate={{ opacity: 1, x: 0 }}
+                            exit={{ opacity: 0, x: -6 }}
+                            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                            className="p-6 md:p-7 overflow-y-auto max-h-[680px]"
+                          >
+                            <div className={`flex flex-wrap items-start justify-between gap-4 pb-6 border-b ${t.divider}`}>
+                              <div>
+                                <div className="flex flex-wrap items-center gap-2.5">
+                                  <h3 className={`text-xl font-bold ${t.heading}`}>{selectedMessage.name}</h3>
+                                  <AnimatePresence mode="wait">
+                                    <motion.span
+                                      key={selectedMessage.status}
+                                      initial={{ opacity: 0, scale: 0.9 }}
+                                      animate={{ opacity: 1, scale: 1 }}
+                                      exit={{ opacity: 0, scale: 0.9 }}
+                                      transition={{ duration: 0.16 }}
+                                      className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${statusMeta(selectedMessage.status).pillClass}`}
+                                    >
+                                      {statusMeta(selectedMessage.status).icon}
+                                      {statusMeta(selectedMessage.status).label}
+                                    </motion.span>
+                                  </AnimatePresence>
+                                </div>
+                                <div className={`flex flex-wrap items-center gap-2 text-xs mt-1.5 ${t.muted}`}>
+                                  <span>{selectedMessage.email}</span>
+                                  <span aria-hidden="true">·</span>
+                                  <span className="font-mono tabular-nums">{formatDate(selectedMessage.createdAt)}</span>
+                                </div>
+                              </div>
+
+                              <div className="flex flex-wrap items-center gap-2">
+                                {selectedMessage.status !== 'closed' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleStatusChange('messages', selectedMessage.id, 'closed')}
+                                    className={`px-3 py-2 text-xs font-semibold rounded-xl border transition-colors whitespace-nowrap cursor-pointer inline-flex items-center gap-1.5 ${
+                                      isDark
+                                        ? 'bg-emerald-500/15 border-emerald-400/30 text-emerald-200 hover:bg-emerald-500/25'
+                                        : 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100'
+                                    }`}
+                                  >
+                                    <CheckCircle2 size={13} />
+                                    Marquer traité
+                                  </button>
+                                )}
+
+                                <select
+                                  value={selectedMessage.status}
+                                  onChange={(e) => handleStatusChange('messages', selectedMessage.id, e.target.value)}
+                                  className={`text-xs font-semibold border rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-sky-400/50 cursor-pointer ${t.input}`}
+                                >
+                                  <option value="new" className={t.option}>Non traité</option>
+                                  <option value="reviewed" className={t.option}>En cours</option>
+                                  <option value="contacted" className={t.option}>En attente de réponse</option>
+                                  <option value="closed" className={t.option}>Traité</option>
+                                </select>
+
+                                <a
+                                  href={`mailto:${selectedMessage.email}?subject=RE: ${selectedMessage.subject || 'Votre message'}`}
+                                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs rounded-xl transition-colors whitespace-nowrap ${t.accentBtn}`}
+                                >
+                                  <Reply size={14} />
+                                  Répondre par email
+                                </a>
+
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setPendingDelete({
+                                      collection: 'messages',
+                                      id: selectedMessage.id,
+                                      label: `le message de ${selectedMessage.name}`,
+                                    })
+                                  }
+                                  className={`p-2 border rounded-xl transition-colors cursor-pointer ${t.subSurface} ${t.muted} hover:text-rose-400 hover:border-rose-400/40`}
+                                  title="Supprimer ce message"
+                                >
+                                  <Trash2 size={15} />
+                                </button>
+                              </div>
+                            </div>
+
+                            <div className={`py-5 border-b ${t.divider}`}>
+                              <p className={`text-xs font-medium mb-1 ${t.muted}`}>Objet</p>
+                              <p className={`text-base font-bold ${t.heading}`}>
+                                {selectedMessage.subject || 'Sans objet'}
+                              </p>
+                            </div>
+
+                            <div className="py-5">
+                              <p className={`text-xs font-medium mb-2 ${t.muted}`}>Message</p>
+                              <p
+                                className={`text-sm leading-relaxed whitespace-pre-wrap border rounded-xl p-4 ${t.subSurface} ${t.heading}`}
+                              >
+                                {selectedMessage.message}
+                              </p>
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
                     </div>
                   )}
                 </div>
-              </div>
-            </div>
-          )}
+              </motion.div>
+            )}
+
+            {/* PAGES CMS TAB */}
+            {activeTab === 'pages' && (
+              <motion.div
+                key="tab-pages"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                className="max-w-[1360px] space-y-5"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <h2 className={`text-lg font-bold ${t.heading}`}>
+                      Éditeur de contenu : {PAGES_CONFIG[selectedPage].title}
+                    </h2>
+                    <p className={`text-xs mt-0.5 ${t.muted}`}>{PAGES_CONFIG[selectedPage].description}</p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    {hasUnsavedPageChanges && (
+                      <span className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${isDark ? 'bg-amber-500/15 border-amber-400/25 text-amber-200' : 'bg-amber-50 border-amber-200 text-amber-700'}`}>
+                        Modifications non enregistrées
+                      </span>
+                    )}
+                    <Link
+                      to={PAGES_CONFIG[selectedPage].route}
+                      className={`px-3.5 py-2 text-xs font-semibold rounded-xl border transition-colors flex items-center gap-1.5 whitespace-nowrap ${t.subSurface} ${t.heading}`}
+                    >
+                      <ExternalLink size={14} />
+                      <span>Voir la page</span>
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={resetPageToDefaults}
+                      className={`px-3.5 py-2 text-xs font-semibold rounded-xl border transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${t.subSurface} ${t.muted} ${t.pillHover}`}
+                    >
+                      <RotateCcw size={14} />
+                      Par défaut
+                    </button>
+                    <button
+                      type="button"
+                      onClick={savePage}
+                      disabled={isSavingPage || isLoadingPage}
+                      className={`px-4 py-2 text-xs disabled:opacity-50 rounded-xl transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${t.accentBtn}`}
+                    >
+                      {isSavingPage ? (
+                        <div className="w-3.5 h-3.5 border-2 border-current/30 border-t-current rounded-full animate-spin" />
+                      ) : (
+                        <Save size={14} />
+                      )}
+                      Enregistrer
+                    </button>
+                  </div>
+                </div>
+
+                <div
+                  className={`border rounded-2xl overflow-hidden grid grid-cols-1 lg:grid-cols-[240px_1fr] divide-y lg:divide-y-0 lg:divide-x ${t.card} ${t.divider}`}
+                >
+                  <div className={`p-4 ${isDark ? 'bg-white/[0.025]' : 'bg-white/45'}`}>
+                    <p className={`text-xs font-semibold px-3 mb-2 ${t.muted}`}>Pages du site</p>
+                    <div className="flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible">
+                      {Object.keys(PAGES_CONFIG).map((slug) => {
+                        const isActive = selectedPage === slug;
+                        return (
+                          <button
+                            key={slug}
+                            type="button"
+                            onClick={() => setSelectedPage(slug)}
+                            className={`relative text-left px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center justify-between ${
+                              isActive
+                                ? isDark
+                                  ? 'text-slate-950 font-semibold'
+                                  : 'text-white font-semibold'
+                                : isDark
+                                  ? 'text-slate-300 hover:text-white hover:bg-white/[0.06]'
+                                  : 'text-slate-700 hover:text-slate-900 hover:bg-white/70'
+                            }`}
+                          >
+                            {isActive && (
+                              <motion.div
+                                layoutId="cms-page-pill"
+                                transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                                className={`absolute inset-0 rounded-xl ${isDark ? 'bg-white shadow-sm' : 'bg-slate-900 shadow-sm'}`}
+                              />
+                            )}
+                            <span className="relative z-10">{PAGES_CONFIG[slug].title}</span>
+                            {isActive && <ChevronRight size={15} className="relative z-10 hidden lg:block" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="p-6 md:p-8 max-h-[700px] overflow-y-auto">
+                    {isLoadingPage ? (
+                      <div className="space-y-4">
+                        {[1, 2, 3, 4].map((n) => (
+                          <div key={n} className={`h-14 rounded-xl animate-pulse ${t.subSurface}`} />
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="space-y-5 max-w-3xl">
+                        {Object.keys(PAGES_CONFIG[selectedPage].defaultContent).map((key) => {
+                          const val = pageData[key] || '';
+                          const isImageField = key.toLowerCase().includes('image');
+                          const isLongText =
+                            !isImageField &&
+                            (val.length > 65 ||
+                              key.toLowerCase().includes('desc') ||
+                              key.toLowerCase().includes('subtitle') ||
+                              key.toLowerCase().includes('histoire'));
+                          const label = FIELD_LABELS[key] || key.replace(/([A-Z])/g, ' $1').trim();
+
+                          return (
+                            <div key={key} className="space-y-1.5">
+                              <label className={`block text-xs font-semibold ${t.heading}`}>{label}</label>
+                              {isLongText ? (
+                                <textarea
+                                  value={val}
+                                  onChange={(e) => handlePageFieldChange(key, e.target.value)}
+                                  rows={3}
+                                  className={`w-full px-3.5 py-2.5 text-sm border rounded-xl focus:ring-2 focus:ring-sky-400/40 focus:border-sky-400 outline-none transition-all resize-y ${t.input}`}
+                                />
+                              ) : (
+                                <div className="flex items-center gap-3">
+                                  <input
+                                    type="text"
+                                    value={val}
+                                    onChange={(e) => handlePageFieldChange(key, e.target.value)}
+                                    className={`flex-1 px-3.5 py-2.5 text-sm border rounded-xl focus:ring-2 focus:ring-sky-400/40 focus:border-sky-400 outline-none transition-all ${t.input}`}
+                                  />
+                                  {isImageField && val && (
+                                    <div className="w-16 h-10 rounded-lg border border-white/25 bg-white flex items-center justify-center p-1 shrink-0 overflow-hidden">
+                                      <img
+                                        src={val}
+                                        alt={label}
+                                        referrerPolicy="no-referrer"
+                                        className="max-h-full max-w-full object-contain"
+                                      />
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </main>
       </div>
     </div>
