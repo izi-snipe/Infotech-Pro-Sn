@@ -51,6 +51,7 @@ import { motion, AnimatePresence } from 'motion/react';
 
 import QuoteDiscussion from '../components/QuoteDiscussion';
 import LampLogin from '../components/LampLogin';
+import PageBackdrop from '../components/PageBackdrop';
 
 type TabId = 'overview' | 'quotes' | 'messages' | 'pages';
 type StatusFilter = 'all' | 'new' | 'reviewed' | 'contacted' | 'closed';
@@ -891,8 +892,9 @@ export default function Admin() {
   const ADMIN_EMAILS = ['infotechprosn@gmail.com'];
   if (user && !ADMIN_EMAILS.includes(user.email || '')) {
     return (
-      <div className={`min-h-screen flex items-center justify-center px-4 py-16 ${t.shell}`}>
-        <div className={`border rounded-2xl p-8 md:p-10 max-w-md w-full ${t.card}`}>
+      <div className={`min-h-screen flex items-center justify-center px-4 py-16 overflow-x-clip ${t.shell}`}>
+        {isDark && <PageBackdrop variant="fixed" />}
+        <div className={`relative z-10 border rounded-2xl p-8 md:p-10 max-w-md w-full ${t.card}`}>
           <div className="w-11 h-11 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600 mb-6">
             <XCircle size={20} />
           </div>
@@ -958,6 +960,7 @@ export default function Admin() {
 
   return (
     <div className={`min-h-screen flex transition-colors duration-300 overflow-x-clip ${t.shell}`}>
+      {isDark && <PageBackdrop variant="fixed" />}
       {/* Ambient Glossy Radial Depth Orbs behind Glass Surfaces */}
       <div
         aria-hidden="true"
@@ -1263,7 +1266,7 @@ export default function Admin() {
 
         {/* Glossy Frosted Main Sheet */}
         <main
-          className={`flex-1 lg:rounded-tl-[2rem] border-t border-l px-5 md:px-8 py-7 backdrop-blur-2xl transition-colors duration-300 ${
+          className={`relative z-10 flex-1 lg:rounded-tl-[2rem] border-t border-l px-5 md:px-8 py-7 backdrop-blur-2xl transition-colors duration-300 ${
             isDark
               ? 'bg-white/[0.025] border-white/12 shadow-[inset_0_1px_1px_rgba(255,255,255,0.1)]'
               : 'bg-gradient-to-br from-white/55 via-[#dff2f8]/50 to-[#bce3ef]/45 border-white/55 shadow-[inset_0_1px_1px_rgba(255,255,255,0.75)]'
