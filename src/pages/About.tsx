@@ -18,6 +18,7 @@ import ParallaxCarouselStage, { CarouselSlideMode } from '../components/Parallax
 import PageBackdrop from '../components/PageBackdrop';
 import Tilt3DCard from '../components/Tilt3DCard';
 import ITEventFeed from '../components/ITEventFeed';
+import TechStackSection from '../components/TechStackSection';
 import teamStudioImg from '../assets/images/engineering_team_studio_1794800667828.jpg';
 
 const DEFAULT_CONTENT = {
@@ -350,6 +351,9 @@ export default function About() {
           </div>
         </div>
       </section>
+
+      {/* INTERACTIVE TECH STACK & HOVER TOOLTIPS */}
+      <TechStackSection />
 
       {/* 4. PARTENAIRES TECHNOLOGIQUES */}
       <section className="relative z-10 py-20 border-t border-white/[0.1]">
