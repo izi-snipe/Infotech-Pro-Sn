@@ -55,22 +55,22 @@ const SPARK_COLORS = [
 
 function AnimatedDigit({ value, label }: { value: string; label: string }) {
   return (
-    <div className="px-3 sm:px-5 py-5 sm:py-6 flex flex-col items-center justify-center text-center">
-      <div className="relative h-11 sm:h-14 w-full flex items-center justify-center overflow-hidden">
+    <div className="px-3 sm:px-3.5 py-1.5 flex flex-col items-center justify-center text-center min-w-[58px]">
+      <div className="relative h-7 w-full flex items-center justify-center overflow-hidden">
         <AnimatePresence mode="popLayout" initial={false}>
           <motion.span
             key={value}
-            initial={{ y: 16, opacity: 0, filter: 'blur(3px)' }}
+            initial={{ y: 12, opacity: 0, filter: 'blur(2px)' }}
             animate={{ y: 0, opacity: 1, filter: 'blur(0px)' }}
-            exit={{ y: -16, opacity: 0, filter: 'blur(3px)' }}
-            transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-            className="font-mono text-3xl sm:text-4xl lg:text-[2.75rem] font-extrabold text-white tabular-nums tracking-tight block leading-none"
+            exit={{ y: -12, opacity: 0, filter: 'blur(2px)' }}
+            transition={{ duration: 0.26, ease: [0.16, 1, 0.3, 1] }}
+            className="font-mono text-xl sm:text-2xl font-extrabold text-white tabular-nums tracking-tight block leading-none"
           >
             {value}
           </motion.span>
         </AnimatePresence>
       </div>
-      <span className="mt-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-sky-200/80">
+      <span className="mt-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-sky-200/80 leading-none">
         {label}
       </span>
     </div>
@@ -101,26 +101,26 @@ export default function NewYearCountdown() {
     return () => window.clearInterval(id);
   }, []);
 
-  const spawnBurst = (cx?: number, cy?: number, count = 26) => {
+  const spawnBurst = (cx?: number, cy?: number, count = 20) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const w = canvas.clientWidth || 800;
-    const h = canvas.clientHeight || 280;
-    const originX = cx ?? w * (0.2 + Math.random() * 0.6);
-    const originY = cy ?? h * (0.2 + Math.random() * 0.5);
+    const w = canvas.clientWidth || 1020;
+    const h = canvas.clientHeight || 90;
+    const originX = cx ?? w * (0.15 + Math.random() * 0.7);
+    const originY = cy ?? h * (0.25 + Math.random() * 0.5);
     const paletteColor = SPARK_COLORS[Math.floor(Math.random() * SPARK_COLORS.length)];
 
     for (let i = 0; i < count; i++) {
       const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.35;
-      const speed = 1.1 + Math.random() * 2.6;
+      const speed = 0.9 + Math.random() * 2.1;
       particlesRef.current.push({
         x: originX,
         y: originY,
         vx: Math.cos(angle) * speed,
         vy: Math.sin(angle) * speed,
         alpha: 0.95,
-        decay: 0.012 + Math.random() * 0.014,
-        radius: 1.2 + Math.random() * 1.8,
+        decay: 0.014 + Math.random() * 0.015,
+        radius: 1.1 + Math.random() * 1.5,
         color: i % 4 === 0 ? 'rgba(255,255,255,0.95)' : paletteColor,
       });
     }
@@ -165,14 +165,14 @@ export default function NewYearCountdown() {
 
       if (animActive && now - lastBurst > 1750) {
         lastBurst = now;
-        spawnBurst(undefined, undefined, 22);
+        spawnBurst(undefined, undefined, 18);
       }
 
       const next: Particle[] = [];
       for (const p of particlesRef.current) {
         p.x += p.vx;
         p.y += p.vy;
-        p.vy += 0.028; // gentle gravity
+        p.vy += 0.025;
         p.vx *= 0.985;
         p.alpha -= p.decay;
 
@@ -192,7 +192,7 @@ export default function NewYearCountdown() {
     };
 
     if (animActive) {
-      spawnBurst(container.clientWidth * 0.72, container.clientHeight * 0.35, 28);
+      spawnBurst(container.clientWidth * 0.62, container.clientHeight * 0.5, 22);
     }
     rafId = window.requestAnimationFrame(render);
 
@@ -209,20 +209,20 @@ export default function NewYearCountdown() {
     if (!animActive) setAnimActive(true);
     const el = containerRef.current;
     if (!el) return;
-    spawnBurst(el.clientWidth * 0.3, el.clientHeight * 0.32, 30);
-    spawnBurst(el.clientWidth * 0.72, el.clientHeight * 0.42, 34);
+    spawnBurst(el.clientWidth * 0.25, el.clientHeight * 0.45, 24);
+    spawnBurst(el.clientWidth * 0.65, el.clientHeight * 0.5, 26);
   };
 
   return (
-    <section className="relative z-10 py-10 md:py-14 border-t border-white/[0.08]">
+    <section className="relative z-10 py-6 md:py-8 border-t border-white/[0.08]">
       <div className="container">
         <motion.div
           ref={containerRef}
-          initial={{ opacity: 0, y: 18 }}
+          initial={{ opacity: 0, y: 14 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
-          transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-          className="relative rounded-[2rem] spatial-glass border border-white/20 p-6 sm:p-8 lg:p-10 overflow-hidden"
+          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+          className="relative w-full max-w-[1020px] lg:h-[90px] mx-auto rounded-[1.5rem] spatial-glass border border-white/20 px-5 sm:px-6 py-3.5 lg:py-0 flex items-center overflow-hidden"
         >
           {/* Top specular glass highlight */}
           <div
@@ -233,11 +233,11 @@ export default function NewYearCountdown() {
           {/* Subtle champagne-gold & lagoon radial ambience */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -top-24 right-1/4 w-72 h-72 rounded-full bg-amber-300/12 blur-3xl"
+            className="pointer-events-none absolute -top-12 right-1/4 w-56 h-32 rounded-full bg-amber-300/14 blur-2xl"
           />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -bottom-24 left-1/5 w-72 h-72 rounded-full bg-sky-400/12 blur-3xl"
+            className="pointer-events-none absolute -bottom-12 left-1/5 w-56 h-32 rounded-full bg-sky-400/14 blur-2xl"
           />
 
           {/* Interactive Celebration Particle Canvas */}
@@ -247,74 +247,56 @@ export default function NewYearCountdown() {
             className="pointer-events-none absolute inset-0 w-full h-full z-0"
           />
 
-          <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-            {/* Editorial Left Side */}
-            <div className="lg:col-span-5 space-y-4">
-              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-amber-200/90">
+          <div className="relative z-10 w-full flex flex-col lg:flex-row items-center justify-between gap-4 lg:gap-5">
+            {/* Compact Editorial Left */}
+            <div className="min-w-0 text-center lg:text-left">
+              <div className="flex items-center justify-center lg:justify-start gap-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-amber-200/90 leading-none mb-1">
                 <span>Nouvel An {timeLeft.targetYear}</span>
                 <span className="text-white/30" aria-hidden="true">·</span>
-                <span className="text-sky-200">Compte à rebours en direct</span>
+                <span className="text-sky-200">En direct</span>
               </div>
-
-              <h2
-                className="text-2xl sm:text-3xl lg:text-[2.15rem] font-extrabold text-white tracking-tight leading-[1.12]"
-                style={{ textWrap: 'balance' }}
-              >
+              <h2 className="text-sm sm:text-base font-bold text-white tracking-tight truncate">
                 {timeLeft.isNewYearWeek
                   ? `Bonne Année ${timeLeft.targetYear} avec Infotech Pro Sn`
-                  : `Cap sur ${timeLeft.targetYear}, votre réseau prêt dès le 1er jour.`}
+                  : `Cap sur ${timeLeft.targetYear} — Votre réseau prêt dès le 1er jour`}
               </h2>
-
-              <p className="text-sm sm:text-base text-slate-200/85 leading-relaxed">
-                Anticipez vos installations Starlink, votre vidéosurveillance et vos outils de gestion avant le passage à la nouvelle année.
-              </p>
-
-              <div className="flex flex-wrap items-center gap-2.5 pt-1">
-                <Link
-                  to="/contact"
-                  className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[42px] rounded-full bg-gradient-to-b from-white via-[#f7f8fa] to-[#e4eaf2] hover:to-white text-slate-950 font-bold text-xs sm:text-sm shadow-[0_12px_28px_-8px_rgba(255,255,255,0.32)] transition-transform hover:-translate-y-0.5 whitespace-nowrap"
-                >
-                  <span>Planifier un projet {timeLeft.targetYear}</span>
-                  <ArrowRight size={15} />
-                </Link>
-
-                <button
-                  type="button"
-                  onClick={handleTriggerBurst}
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 min-h-[42px] rounded-full bg-white/[0.08] hover:bg-white/[0.16] border border-white/20 text-amber-200 font-semibold text-xs sm:text-sm transition-colors whitespace-nowrap cursor-pointer"
-                >
-                  <Sparkles size={14} />
-                  <span>Célébrer</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setAnimActive((v) => !v)}
-                  aria-label={animActive ? "Mettre en pause l'animation" : "Relancer l'animation"}
-                  className="w-10 h-10 rounded-full bg-white/[0.08] hover:bg-white/[0.16] border border-white/20 text-slate-100 flex items-center justify-center transition-colors cursor-pointer shrink-0"
-                >
-                  {animActive ? <Pause size={14} /> : <Play size={14} />}
-                </button>
-              </div>
             </div>
 
-            {/* Right Animated Frosted Glass Counter */}
-            <div className="lg:col-span-7">
-              <div className="rounded-2xl bg-[#071122]/55 backdrop-blur-xl border border-white/18 shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-white/12 overflow-hidden">
-                <AnimatedDigit value={pad(timeLeft.days)} label="Jours" />
-                <AnimatedDigit value={pad(timeLeft.hours)} label="Heures" />
-                <AnimatedDigit value={pad(timeLeft.minutes)} label="Minutes" />
-                <AnimatedDigit value={pad(timeLeft.seconds)} label="Secondes" />
-              </div>
+            {/* Compact Animated Glass Counter */}
+            <div className="rounded-xl bg-[#071122]/60 backdrop-blur-xl border border-white/18 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] grid grid-cols-4 divide-x divide-white/12 overflow-hidden shrink-0">
+              <AnimatedDigit value={pad(timeLeft.days)} label="Jours" />
+              <AnimatedDigit value={pad(timeLeft.hours)} label="Heures" />
+              <AnimatedDigit value={pad(timeLeft.minutes)} label="Min" />
+              <AnimatedDigit value={pad(timeLeft.seconds)} label="Sec" />
+            </div>
 
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-slate-300/80">
-                <span className="font-mono tabular-nums">
-                  Échéance : 01 Janvier {timeLeft.targetYear} · 00:00:00
-                </span>
-                <span className="text-sky-200/85">
-                  Saly · Mbour · Petite Côte
-                </span>
-              </div>
+            {/* Compact Action Cluster */}
+            <div className="flex items-center gap-2 shrink-0">
+              <Link
+                to="/contact"
+                className="inline-flex items-center gap-1.5 px-4 py-2 h-9 rounded-full bg-gradient-to-b from-white via-[#f7f8fa] to-[#e4eaf2] hover:to-white text-slate-950 font-bold text-xs shadow-[0_8px_20px_-6px_rgba(255,255,255,0.3)] transition-transform hover:-translate-y-0.5 whitespace-nowrap"
+              >
+                <span>Projet {timeLeft.targetYear}</span>
+                <ArrowRight size={13} />
+              </Link>
+
+              <button
+                type="button"
+                onClick={handleTriggerBurst}
+                className="inline-flex items-center gap-1.5 px-3 py-2 h-9 rounded-full bg-white/[0.08] hover:bg-white/[0.16] border border-white/20 text-amber-200 font-semibold text-xs transition-colors whitespace-nowrap cursor-pointer"
+              >
+                <Sparkles size={13} />
+                <span>Célébrer</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setAnimActive((v) => !v)}
+                aria-label={animActive ? "Mettre en pause l'animation" : "Relancer l'animation"}
+                className="w-9 h-9 rounded-full bg-white/[0.08] hover:bg-white/[0.16] border border-white/20 text-slate-100 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+              >
+                {animActive ? <Pause size={13} /> : <Play size={13} />}
+              </button>
             </div>
           </div>
         </motion.div>
