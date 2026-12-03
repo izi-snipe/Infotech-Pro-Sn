@@ -14,6 +14,7 @@ import {
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import toast from 'react-hot-toast';
 import { db } from '../lib/firebase';
+import { notifyOwnerByEmail } from '../lib/apiUtils';
 import Logo from './Logo';
 
 export default function Footer() {
@@ -40,6 +41,14 @@ export default function Footer() {
           "Demande d'inscription aux actualités réseau, Starlink et sécurité Infotech Pro Sn depuis le pied de page.",
         createdAt: serverTimestamp(),
         status: 'new',
+      });
+      void notifyOwnerByEmail({
+        kind: 'newsletter',
+        name: trimmed.split('@')[0].slice(0, 80) || 'Abonné',
+        email: trimmed.slice(0, 180),
+        subject: 'Inscription conseils IT & actualités',
+        content:
+          "Nouvelle inscription depuis le formulaire du pied de page pour recevoir vos conseils IT et actualités.",
       });
       setSubscribed(true);
       setEmail('');

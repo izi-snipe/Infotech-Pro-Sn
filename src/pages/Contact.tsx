@@ -16,6 +16,7 @@ import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import toast from 'react-hot-toast';
 import PageBackdrop from '../components/PageBackdrop';
 import ParallaxCarouselStage from '../components/ParallaxCarouselStage';
+import { notifyOwnerByEmail } from '../lib/apiUtils';
 
 const MotionDiv = motion.div;
 
@@ -95,29 +96,44 @@ export default function Contact() {
         console.error('Error saving mail', err);
       }
 
-      try {
-        await fetch('https://formsubmit.co/ajax/infotechprosn@gmail.com', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Accept: 'application/json',
-          },
-          body: JSON.stringify({
-            _subject:
-              activeTab === 'contact'
-                ? `Nouvelle notification INFOTECH PRO SN : Message de ${payload.name}`
-                : `Nouvelle notification INFOTECH PRO SN : Devis de ${payload.name}`,
-            Nom: payload.name,
-            Email: payload.email,
-            Sujet: payload.subject || 'Demande de devis',
-            Service: payload.serviceType || 'Non spécifié',
-            Budget: payload.budgetRange || 'Non spécifié',
-            Message: payload.message || payload.details || '',
-            _template: 'box',
-          }),
-        });
-      } catch (err) {
-        console.error('Erreur avec FormSubmit:', err);
+      // Envoi prioritaire côté serveur (SMTP / Gmail)
+      const serverMail = await notifyOwnerByEmail({
+        kind: activeTab === 'contact' ? 'message' : 'quote',
+        name: String(payload.name || ''),
+        email: String(payload.email || ''),
+        subject: activeTab === 'contact' ? String(payload.subject || '') : undefined,
+        serviceType: activeTab === 'devis' ? String(payload.serviceType || '') : undefined,
+        budgetRange: activeTab === 'devis' ? String(payload.budgetRange || '') : undefined,
+        content: String(
+          activeTab === 'contact' ? payload.message || '' : payload.details || ''
+        ),
+      });
+
+      if (!serverMail.delivered) {
+        try {
+          await fetch('https://formsubmit.co/ajax/infotechprosn@gmail.com', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Accept: 'application/json',
+            },
+            body: JSON.stringify({
+              _subject:
+                activeTab === 'contact'
+                  ? `Nouvelle notification INFOTECH PRO SN : Message de ${payload.name}`
+                  : `Nouvelle notification INFOTECH PRO SN : Devis de ${payload.name}`,
+              Nom: payload.name,
+              Email: payload.email,
+              Sujet: payload.subject || 'Demande de devis',
+              Service: payload.serviceType || 'Non spécifié',
+              Budget: payload.budgetRange || 'Non spécifié',
+              Message: payload.message || payload.details || '',
+              _template: 'box',
+            }),
+          });
+        } catch (err) {
+          console.error('Erreur avec FormSubmit:', err);
+        }
       }
 
       setStatus('success');

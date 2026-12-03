@@ -38,3 +38,31 @@ export async function safeParseJsonResponse<T = Record<string, any>>(res: Respon
     throw new Error('Réponse JSON invalide reçue du serveur.');
   }
 }
+
+export interface ServerNotifyPayload {
+  kind: 'message' | 'quote' | 'newsletter';
+  name: string;
+  email: string;
+  subject?: string;
+  serviceType?: string;
+  budgetRange?: string;
+  content: string;
+}
+
+export async function notifyOwnerByEmail(
+  payload: ServerNotifyPayload
+): Promise<{ delivered: boolean; reason?: string }> {
+  try {
+    const res = await fetch(apiUrl('/api/notify-email'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) return { delivered: false };
+    const data = await safeParseJsonResponse<{ delivered?: boolean; reason?: string }>(res);
+    return { delivered: Boolean(data.delivered), reason: data.reason };
+  } catch {
+    return { delivered: false };
+  }
+}
+
