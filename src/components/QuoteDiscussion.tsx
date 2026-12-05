@@ -27,13 +27,19 @@ export default function QuoteDiscussion({
       orderBy('createdAt', 'asc')
     );
 
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const data = snapshot.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data()
-      }));
-      setComments(data);
-    });
+    const unsubscribe = onSnapshot(
+      q,
+      (snapshot) => {
+        const data = snapshot.docs.map((doc) => ({
+          id: doc.id,
+          ...doc.data(),
+        }));
+        setComments(data);
+      },
+      (error) => {
+        console.error('Erreur lors du chargement des commentaires :', error);
+      }
+    );
 
     return () => unsubscribe();
   }, [quoteId]);

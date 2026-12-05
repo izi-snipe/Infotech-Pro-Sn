@@ -16,6 +16,7 @@ import toast from 'react-hot-toast';
 import { db } from '../lib/firebase';
 import { notifyOwnerByEmail } from '../lib/apiUtils';
 import Logo from './Logo';
+import oceanicGlassBackdrop from '../assets/images/oceanic_glass_backdrop_1796490682538.jpg';
 
 export default function Footer() {
   const [email, setEmail] = useState('');
@@ -71,12 +72,12 @@ export default function Footer() {
       {/* Subtle refractive backdrop behind the frosted glass footer panels */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
         <img
-          src="/assets/aistudio/image_b8550aeb.png"
+          src={oceanicGlassBackdrop}
           alt=""
           aria-hidden="true"
           referrerPolicy="no-referrer"
           className={`w-full h-full object-cover object-bottom transition-opacity duration-500 ${
-            isOceanGlass ? 'opacity-45' : 'opacity-25'
+            isOceanGlass ? 'opacity-60' : 'opacity-35'
           }`}
         />
         <div

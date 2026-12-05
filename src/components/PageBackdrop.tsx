@@ -1,4 +1,5 @@
 import React from 'react';
+import oceanicGlassBackdrop from '../assets/images/oceanic_glass_backdrop_1796490682538.jpg';
 
 interface PageBackdropProps {
   variant?: 'sticky' | 'fixed';
@@ -12,20 +13,20 @@ export default function PageBackdrop({ variant = 'sticky' }: PageBackdropProps) 
 
   return (
     <>
-      {/* Uploaded Circuit & Network Background (pinned to viewport across page sections) */}
+      {/* Architectural Oceanic Glass Background (pinned to viewport across page sections) */}
       <div
         aria-hidden="true"
-        className={`pointer-events-none ${layerPosition} z-0 overflow-hidden`}
+        className={`pointer-events-none ${layerPosition} z-0 overflow-hidden bg-[#051026]`}
       >
         <img
-          src="/assets/aistudio/image_b8550aeb.png"
+          src={oceanicGlassBackdrop}
           alt=""
           aria-hidden="true"
           referrerPolicy="no-referrer"
-          className="w-full h-full object-cover object-center opacity-70 scale-[1.02]"
+          className="w-full h-full object-cover object-center opacity-80 scale-[1.02]"
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-[#051026]/55 via-[#06142e]/45 to-[#050811]/90" />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_28%,rgba(4,10,24,0.6)_100%)]" />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#051026]/40 via-[#06142e]/35 to-[#050811]/88" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_30%,rgba(4,10,24,0.55)_100%)]" />
       </div>
 
       <div
