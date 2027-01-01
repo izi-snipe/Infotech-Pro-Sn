@@ -15,9 +15,11 @@
 
 @layer base {
   html {
+    position: relative;
     scroll-behavior: smooth;
   }
   body {
+    position: relative;
     @apply bg-[#f8fafc] text-slate-900 font-sans antialiased;
   }
 }

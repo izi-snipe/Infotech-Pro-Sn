@@ -11,18 +11,18 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 
   if (isAdminRoute) {
     return (
-      <div className="min-h-screen flex flex-col">
+      <div className="relative min-h-screen flex flex-col">
         <Toaster position="top-center" />
-        <main className="flex-grow">{children}</main>
+        <main className="relative flex-grow">{children}</main>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col min-h-screen">
+    <div className="relative flex flex-col min-h-screen">
       <Toaster position="top-center" />
       <Header />
-      <main className="flex-grow">
+      <main className="relative flex-grow">
         {children}
       </main>
       <Footer />
