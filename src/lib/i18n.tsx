@@ -9,6 +9,7 @@ const TRANSLATIONS: Record<AppLang, Record<string, string>> = {
     // Navigation
     'nav.home': 'Accueil',
     'nav.services': 'Services',
+    'nav.booking': 'Rendez-vous',
     'nav.about': 'À Propos',
     'nav.streaming': 'Streaming',
     'nav.contact': 'Contact',
@@ -139,11 +140,20 @@ const TRANSLATIONS: Record<AppLang, Record<string, string>> = {
     'track.noAccountQuotes': 'Aucune demande de devis associée à cette adresse email.',
     'track.needHelp': 'Une question urgente ?',
     'track.contactTeam': 'Contacter l’équipe',
+    'track.downloadPdf': 'Télécharger le PDF',
+    'track.approveBtn': 'Approuver ce devis',
+    'track.revisionBtn': 'Demander une révision',
+    'track.decisionTitle': 'Validation client',
+    'track.decisionNotePlaceholder': 'Commentaire ou ajustement souhaité (optionnel)',
+    'track.decisionApproved': 'Devis approuvé',
+    'track.decisionRevision': 'Révision demandée',
+    'track.decisionSignInHint': 'Connectez-vous avec votre compte Google associé à ce devis pour l’approuver en ligne.',
   },
   en: {
     // Navigation
     'nav.home': 'Home',
     'nav.services': 'Services',
+    'nav.booking': 'Book Audit',
     'nav.about': 'About',
     'nav.streaming': 'Streaming',
     'nav.contact': 'Contact',
@@ -274,6 +284,14 @@ const TRANSLATIONS: Record<AppLang, Record<string, string>> = {
     'track.noAccountQuotes': 'No quote requests found for this email address.',
     'track.needHelp': 'Urgent question?',
     'track.contactTeam': 'Contact team',
+    'track.downloadPdf': 'Download PDF',
+    'track.approveBtn': 'Approve quote',
+    'track.revisionBtn': 'Request revision',
+    'track.decisionTitle': 'Client decision',
+    'track.decisionNotePlaceholder': 'Optional note or requested adjustment',
+    'track.decisionApproved': 'Quote approved',
+    'track.decisionRevision': 'Revision requested',
+    'track.decisionSignInHint': 'Sign in with the Google account linked to this quote to approve or request changes online.',
   },
 };
 

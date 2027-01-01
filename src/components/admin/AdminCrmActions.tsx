@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { CalendarClock, Mail, Save, Send } from 'lucide-react';
-import { doc, serverTimestamp, updateDoc } from 'firebase/firestore';
+import { collection, doc, getDocs, serverTimestamp, updateDoc } from 'firebase/firestore';
 import toast from 'react-hot-toast';
 import { auth, db } from '../../lib/firebase';
 import { sendAdminReplyEmail } from '../../lib/apiUtils';
+import { DEFAULT_EMAIL_TEMPLATES, EmailTemplateItem } from '../../lib/contentDefaults';
 
 interface ThemeTokens {
   subSurface: string;
@@ -76,6 +77,26 @@ export default function AdminCrmActions({
   const [reminderDate, setReminderDate] = useState(followUpDate || '');
   const [reminderNote, setReminderNote] = useState(followUpNote || '');
   const [savingReminder, setSavingReminder] = useState(false);
+  const [quickTemplates, setQuickTemplates] = useState<Omit<EmailTemplateItem, 'id' | 'updatedAt'>[]>(
+    DEFAULT_EMAIL_TEMPLATES
+  );
+
+  useEffect(() => {
+    let active = true;
+    getDocs(collection(db, 'email_templates'))
+      .then((snap) => {
+        if (!active || snap.empty) return;
+        setQuickTemplates(
+          snap.docs.map((d) => d.data() as Omit<EmailTemplateItem, 'id' | 'updatedAt'>)
+        );
+      })
+      .catch(() => {
+        // fallback to defaults
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     setReplySubject(defaultSubject);
@@ -222,6 +243,24 @@ export default function AdminCrmActions({
 
         {replyOpen && (
           <form onSubmit={handleSendDirectReply} className="space-y-3 pt-1">
+            <div className="flex flex-wrap gap-1.5">
+              {quickTemplates
+                .filter((tpl) => tpl.category !== 'newsletter')
+                .slice(0, 4)
+                .map((tpl, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => {
+                      setReplySubject(tpl.subject);
+                      setReplyBody(tpl.body);
+                    }}
+                    className={`px-2.5 py-1 rounded-full border text-[10px] font-semibold cursor-pointer ${t.subSurface} ${t.body}`}
+                  >
+                    + {tpl.name}
+                  </button>
+                ))}
+            </div>
             <input
               type="text"
               value={replySubject}

@@ -638,6 +638,155 @@ async function startServer() {
     });
   });
 
+  // Authenticated bulk newsletter / campaign broadcast endpoint for Admin
+  app.post('/api/admin/newsletter-broadcast', async (req, res) => {
+    const authCheck = await verifyAdminBearerToken(req.headers.authorization);
+    if (authCheck.ok === false) {
+      return res.status(authCheck.status).json({ ok: false, error: authCheck.error });
+    }
+
+    const rawRecipients = Array.isArray(req.body?.recipients) ? req.body.recipients : [];
+    const subject = cleanHeaderText(req.body?.subject, 240);
+    const bodyText = cleanBodyText(req.body?.body, 12000);
+    const ctaLabel = cleanHeaderText(req.body?.ctaLabel, 80);
+    const ctaUrlRaw = cleanHeaderText(req.body?.ctaUrl, 400);
+
+    let safeCtaUrl = '';
+    if (ctaUrlRaw) {
+      try {
+        const parsed = new URL(ctaUrlRaw);
+        if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+          safeCtaUrl = parsed.toString();
+        }
+      } catch {
+        safeCtaUrl = '';
+      }
+    }
+
+    const uniqueEmails = Array.from(
+      new Set(
+        rawRecipients
+          .map((item: unknown) => cleanHeaderText(item, 180).toLowerCase())
+          .filter((email: string) => EMAIL_RE.test(email))
+      )
+    ).slice(0, 100);
+
+    if (uniqueEmails.length === 0) {
+      return res.status(400).json({ ok: false, error: 'Aucun destinataire valide sélectionné.' });
+    }
+    if (!subject || !bodyText) {
+      return res.status(400).json({ ok: false, error: 'Objet et contenu requis.' });
+    }
+
+    const smtp = getSmtpConfig();
+    const resendApiKey = (process.env.RESEND_API_KEY || '').trim();
+    const resendFrom = cleanHeaderText(
+      process.env.RESEND_FROM_EMAIL || 'Infotech Pro Sn <onboarding@resend.dev>',
+      180
+    );
+
+    const htmlBody = `
+      <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 640px; margin: 0 auto; background: #071226; color: #e2e8f0; border-radius: 16px; overflow: hidden; border: 1px solid #1e3a5f;">
+        <div style="background: linear-gradient(135deg, #0b2244, #0d3a66); padding: 24px 28px; border-bottom: 1px solid #1e3a5f;">
+          <p style="margin: 0 0 6px; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: #7dd3fc; font-weight: 700;">
+            Infotech Pro Sn · Newsletter &amp; Conseils IT
+          </p>
+          <h1 style="margin: 0; font-size: 20px; line-height: 1.3; color: #ffffff;">${escapeHtml(subject)}</h1>
+        </div>
+        <div style="padding: 26px 28px;">
+          <div style="font-size: 14px; line-height: 1.7; white-space: pre-wrap; color: #f1f5f9;">${escapeHtml(bodyText)}</div>
+          ${
+            safeCtaUrl && ctaLabel
+              ? `<div style="margin-top: 22px;"><a href="${escapeHtml(safeCtaUrl)}" style="display: inline-block; padding: 12px 22px; border-radius: 999px; background: #38bdf8; color: #050811; text-decoration: none; font-weight: 700; font-size: 13px;">${escapeHtml(ctaLabel)}</a></div>`
+              : ''
+          }
+          <p style="margin: 24px 0 0; font-size: 12px; color: #94a3b8; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 14px;">
+            Infotech Pro Sn · Saly Portudal &amp; Mbour, Sénégal · +221 76 695 27 67<br/>
+            Vous recevez ce message suite à votre inscription sur infotechpro.sn. Répondez pour vous désinscrire.
+          </p>
+        </div>
+      </div>
+    `;
+
+    const plainText = [
+      subject,
+      '',
+      bodyText,
+      ...(safeCtaUrl && ctaLabel ? ['', `${ctaLabel}: ${safeCtaUrl}`] : []),
+      '',
+      '— Infotech Pro Sn | Saly Portudal & Mbour, Sénégal | +221 76 695 27 67',
+      'Répondez à cet email pour vous désinscrire.',
+    ].join('\n');
+
+    if (smtp.configured) {
+      let sent = 0;
+      let failed = 0;
+      try {
+        const transporter = nodemailer.createTransport({
+          host: smtp.host,
+          port: smtp.port,
+          secure: smtp.port === 465,
+          auth: { user: smtp.user, pass: smtp.pass },
+        });
+        for (const to of uniqueEmails) {
+          try {
+            await transporter.sendMail({
+              from: `"Infotech Pro Sn" <${smtp.user}>`,
+              to,
+              replyTo: smtp.targetEmail,
+              subject,
+              text: plainText,
+              html: htmlBody,
+            });
+            sent += 1;
+          } catch {
+            failed += 1;
+          }
+        }
+        return res.json({ ok: true, provider: 'smtp', sent, failed, total: uniqueEmails.length });
+      } catch (err) {
+        console.error('SMTP broadcast error:', err instanceof Error ? err.message : err);
+      }
+    }
+
+    if (resendApiKey) {
+      let sent = 0;
+      let failed = 0;
+      for (const to of uniqueEmails) {
+        try {
+          const resendRes = await fetch('https://api.resend.com/emails', {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${resendApiKey}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              from: resendFrom,
+              to: [to],
+              reply_to: smtp.targetEmail,
+              subject,
+              text: plainText,
+              html: htmlBody,
+            }),
+          });
+          if (resendRes.ok) sent += 1;
+          else failed += 1;
+        } catch {
+          failed += 1;
+        }
+      }
+      return res.json({ ok: true, provider: 'resend', sent, failed, total: uniqueEmails.length });
+    }
+
+    return res.json({
+      ok: true,
+      sent: 0,
+      failed: uniqueEmails.length,
+      total: uniqueEmails.length,
+      reason: 'smtp_unconfigured',
+    });
+  });
+
   app.use('/api', (_req, res) => {
     return res.status(404).json({ error: 'Route API introuvable.' });
   });

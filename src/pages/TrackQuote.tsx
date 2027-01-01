@@ -4,12 +4,15 @@ import { motion } from 'motion/react';
 import {
   CheckCircle2,
   Clock,
+  FileDown,
   FileSearch,
   LogIn,
   LogOut,
   MessageSquare,
+  RefreshCw,
   Search,
   ShieldCheck,
+  ThumbsUp,
   User as UserIcon,
 } from 'lucide-react';
 import {
@@ -19,6 +22,8 @@ import {
   onSnapshot,
   orderBy,
   query,
+  serverTimestamp,
+  updateDoc,
   where,
 } from 'firebase/firestore';
 import {
@@ -30,6 +35,8 @@ import {
 } from 'firebase/auth';
 import toast from 'react-hot-toast';
 import { auth, db } from '../lib/firebase';
+import { dispatchOwnerEmailAlert } from '../lib/apiUtils';
+import { downloadQuotePdf } from '../lib/pdfQuote';
 import { useI18n } from '../lib/i18n';
 import PageBackdrop from '../components/PageBackdrop';
 import QuoteDiscussion from '../components/QuoteDiscussion';
@@ -44,6 +51,9 @@ interface TrackingRecord {
   budgetRange?: string;
   status: QuoteStatus;
   publicNote?: string;
+  clientDecision?: 'approved' | 'revision_requested';
+  clientDecisionNote?: string;
+  clientDecisionAt?: { toDate?: () => Date };
   createdAt?: { toDate?: () => Date };
   updatedAt?: { toDate?: () => Date };
 }
@@ -55,10 +65,14 @@ interface ClientQuoteRecord {
   email: string;
   serviceType: string;
   budgetRange: string;
+  estimatedTotalFcfa?: number;
   details: string;
   status: QuoteStatus;
   adminLastReply?: string;
   attachmentName?: string;
+  clientDecision?: 'approved' | 'revision_requested';
+  clientDecisionNote?: string;
+  clientDecisionAt?: { toDate?: () => Date };
   createdAt?: { toDate?: () => Date };
 }
 
@@ -81,6 +95,8 @@ export default function TrackQuote() {
   const [accountQuotes, setAccountQuotes] = useState<ClientQuoteRecord[]>([]);
   const [quotesLoading, setQuotesLoading] = useState(false);
   const [expandedQuoteId, setExpandedQuoteId] = useState<string | null>(null);
+  const [decisionNotes, setDecisionNotes] = useState<Record<string, string>>({});
+  const [submittingDecisionId, setSubmittingDecisionId] = useState<string | null>(null);
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (u) => {
@@ -173,6 +189,128 @@ export default function TrackQuote() {
 
   const handleSignOut = async () => {
     await signOut(auth);
+  };
+
+  const handleDownloadTrackingPdf = (rec: TrackingRecord) => {
+    downloadQuotePdf({
+      lang,
+      mode: 'quote',
+      referenceCode: rec.trackingCode,
+      issuedAt: rec.createdAt?.toDate ? rec.createdAt.toDate() : new Date(),
+      clientName: rec.clientFirstName || 'Client',
+      budgetLabel: rec.budgetRange,
+      items: [
+        {
+          name: rec.serviceType,
+          description: rec.publicNote || t('track.noNote'),
+          quantity: 1,
+          unitPrice: 0,
+        },
+      ],
+      notes: rec.clientDecision
+        ? `${t('track.decisionTitle')}: ${
+            rec.clientDecision === 'approved'
+              ? t('track.decisionApproved')
+              : t('track.decisionRevision')
+          }${rec.clientDecisionNote ? ` — ${rec.clientDecisionNote}` : ''}`
+        : undefined,
+    });
+    toast.success(lang === 'en' ? 'PDF downloaded' : 'PDF téléchargé');
+  };
+
+  const handleDownloadAccountQuotePdf = (qItem: ClientQuoteRecord) => {
+    downloadQuotePdf({
+      lang,
+      mode: 'quote',
+      referenceCode: qItem.trackingCode || qItem.id.slice(0, 8).toUpperCase(),
+      issuedAt: qItem.createdAt?.toDate ? qItem.createdAt.toDate() : new Date(),
+      clientName: qItem.name,
+      clientEmail: qItem.email,
+      budgetLabel: qItem.budgetRange,
+      totalAmount:
+        typeof qItem.estimatedTotalFcfa === 'number' && qItem.estimatedTotalFcfa > 0
+          ? qItem.estimatedTotalFcfa
+          : undefined,
+      items: [
+        {
+          name: qItem.serviceType,
+          description: qItem.details.slice(0, 260),
+          quantity: 1,
+          unitPrice:
+            typeof qItem.estimatedTotalFcfa === 'number' && qItem.estimatedTotalFcfa > 0
+              ? qItem.estimatedTotalFcfa
+              : 0,
+        },
+      ],
+      notes: [qItem.details, qItem.adminLastReply ? `Note équipe: ${qItem.adminLastReply}` : '']
+        .filter(Boolean)
+        .join('\n\n'),
+    });
+    toast.success(lang === 'en' ? 'PDF downloaded' : 'PDF téléchargé');
+  };
+
+  const handleClientDecision = async (
+    qItem: ClientQuoteRecord,
+    decision: 'approved' | 'revision_requested'
+  ) => {
+    const note = (decisionNotes[qItem.id] || '').trim().slice(0, 1000);
+    setSubmittingDecisionId(qItem.id);
+    try {
+      await updateDoc(doc(db, 'quotes', qItem.id), {
+        clientDecision: decision,
+        clientDecisionNote: note,
+        clientDecisionAt: serverTimestamp(),
+      });
+
+      if (qItem.trackingCode) {
+        try {
+          await updateDoc(doc(db, 'quote_tracking', qItem.trackingCode), {
+            clientDecision: decision,
+            clientDecisionNote: note,
+            clientDecisionAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        } catch (syncErr) {
+          console.error('Could not sync clientDecision to quote_tracking:', syncErr);
+        }
+      }
+
+      await dispatchOwnerEmailAlert({
+        kind: 'quote_comment',
+        name: qItem.name,
+        email: qItem.email,
+        trackingCode: qItem.trackingCode,
+        serviceType: qItem.serviceType,
+        subject:
+          decision === 'approved'
+            ? `Devis APPROUVÉ par ${qItem.name}`
+            : `Révision demandée par ${qItem.name}`,
+        content: [
+          `Décision client : ${decision === 'approved' ? 'Devis approuvé' : 'Révision demandée'}`,
+          `Service : ${qItem.serviceType}`,
+          qItem.trackingCode ? `Code suivi : ${qItem.trackingCode}` : '',
+          note ? `Commentaire client : ${note}` : '',
+        ]
+          .filter(Boolean)
+          .join('\n'),
+      });
+
+      toast.success(
+        decision === 'approved'
+          ? t('track.decisionApproved')
+          : t('track.decisionRevision')
+      );
+      setDecisionNotes((prev) => ({ ...prev, [qItem.id]: '' }));
+    } catch (err) {
+      console.error('Client decision update failed:', err);
+      toast.error(
+        lang === 'en'
+          ? 'Could not record your decision. Please try again.'
+          : 'Impossible d’enregistrer votre décision pour le moment.'
+      );
+    } finally {
+      setSubmittingDecisionId(null);
+    }
   };
 
   const formatDate = (ts?: { toDate?: () => Date }) => {
@@ -390,6 +528,55 @@ export default function TrackQuote() {
                       {trackingResult.publicNote?.trim() || t('track.noNote')}
                     </p>
                   </div>
+
+                  {/* Client Decision Status & PDF Download */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/10">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {trackingResult.clientDecision && (
+                        <span
+                          className={`px-3 py-1 rounded-full text-xs font-bold border inline-flex items-center gap-1.5 ${
+                            trackingResult.clientDecision === 'approved'
+                              ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-200'
+                              : 'bg-amber-500/15 border-amber-400/35 text-amber-200'
+                          }`}
+                        >
+                          {trackingResult.clientDecision === 'approved' ? (
+                            <ThumbsUp size={12} />
+                          ) : (
+                            <RefreshCw size={12} />
+                          )}
+                          {trackingResult.clientDecision === 'approved'
+                            ? t('track.decisionApproved')
+                            : t('track.decisionRevision')}
+                          {trackingResult.clientDecisionAt?.toDate
+                            ? ` · ${formatDate(trackingResult.clientDecisionAt)}`
+                            : ''}
+                        </span>
+                      )}
+                      {!trackingResult.clientDecision && (
+                        <span className="text-[11px] text-slate-400">
+                          {t('track.decisionSignInHint')}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleDownloadTrackingPdf(trackingResult)}
+                        className="px-3.5 py-2 rounded-xl bg-white/[0.08] hover:bg-white/[0.15] border border-white/18 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <FileDown size={14} />
+                        <span>{t('track.downloadPdf')}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('account')}
+                        className="px-3.5 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/35 text-sky-200 text-xs font-semibold cursor-pointer"
+                      >
+                        {t('track.tabAccount')}
+                      </button>
+                    </div>
+                  </div>
                 </motion.div>
               )}
             </div>
@@ -496,6 +683,84 @@ export default function TrackQuote() {
                                 </p>
                               </div>
                             )}
+
+                            {/* PDF Download & Online Client Approval / Revision Request */}
+                            <div className="rounded-xl border border-white/15 bg-white/[0.03] p-4 space-y-3">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <p className="text-xs font-bold uppercase tracking-wider text-sky-200">
+                                  {t('track.decisionTitle')}
+                                </p>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDownloadAccountQuotePdf(qItem)}
+                                  className="px-3.5 py-1.5 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] border border-white/18 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                                >
+                                  <FileDown size={13} />
+                                  <span>{t('track.downloadPdf')}</span>
+                                </button>
+                              </div>
+
+                              {qItem.clientDecision && (
+                                <div
+                                  className={`rounded-lg border px-3 py-2 text-xs ${
+                                    qItem.clientDecision === 'approved'
+                                      ? 'bg-emerald-500/12 border-emerald-400/35 text-emerald-200'
+                                      : 'bg-amber-500/12 border-amber-400/35 text-amber-200'
+                                  }`}
+                                >
+                                  <p className="font-bold">
+                                    {qItem.clientDecision === 'approved'
+                                      ? t('track.decisionApproved')
+                                      : t('track.decisionRevision')}
+                                    {qItem.clientDecisionAt?.toDate
+                                      ? ` · ${formatDate(qItem.clientDecisionAt)}`
+                                      : ''}
+                                  </p>
+                                  {qItem.clientDecisionNote && (
+                                    <p className="mt-1 opacity-90 whitespace-pre-wrap">
+                                      {qItem.clientDecisionNote}
+                                    </p>
+                                  )}
+                                </div>
+                              )}
+
+                              <textarea
+                                rows={2}
+                                value={decisionNotes[qItem.id] || ''}
+                                onChange={(e) =>
+                                  setDecisionNotes((prev) => ({
+                                    ...prev,
+                                    [qItem.id]: e.target.value,
+                                  }))
+                                }
+                                placeholder={t('track.decisionNotePlaceholder')}
+                                className="w-full px-3 py-2 rounded-lg bg-white/[0.05] border border-white/15 text-xs text-white placeholder:text-slate-400 focus:outline-none focus:border-sky-400/60 resize-none"
+                              />
+
+                              <div className="flex flex-wrap gap-2">
+                                <button
+                                  type="button"
+                                  disabled={submittingDecisionId === qItem.id}
+                                  onClick={() => handleClientDecision(qItem, 'approved')}
+                                  className="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                                >
+                                  <ThumbsUp size={13} />
+                                  <span>{t('track.approveBtn')}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={submittingDecisionId === qItem.id}
+                                  onClick={() =>
+                                    handleClientDecision(qItem, 'revision_requested')
+                                  }
+                                  className="px-4 py-2 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/35 text-amber-200 text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                                >
+                                  <RefreshCw size={13} />
+                                  <span>{t('track.revisionBtn')}</span>
+                                </button>
+                              </div>
+                            </div>
+
                             {user.email && (
                               <QuoteDiscussion
                                 quoteId={qItem.id}

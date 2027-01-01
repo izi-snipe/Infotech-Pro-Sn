@@ -46,6 +46,8 @@ import {
   FileDown,
   Paperclip,
   CalendarClock,
+  Calendar,
+  Send,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
@@ -54,10 +56,12 @@ import LampLogin from '../components/LampLogin';
 import PageBackdrop from '../components/PageBackdrop';
 import CmsStudio from '../components/cms/CmsStudio';
 import AdminCrmActions, { mapAdminStatusToTracking } from '../components/admin/AdminCrmActions';
+import AdminAppointmentsTab from '../components/admin/AdminAppointmentsTab';
+import AdminEmailStudioTab from '../components/admin/AdminEmailStudioTab';
 import { CMS_MODULES, CmsModuleSlug } from '../lib/cmsConfig';
 import { downloadQuotePdf } from '../lib/pdfQuote';
 
-type TabId = 'overview' | 'quotes' | 'messages' | 'pages';
+type TabId = 'overview' | 'quotes' | 'messages' | 'appointments' | 'newsletter' | 'pages';
 type StatusFilter = 'all' | 'new' | 'reviewed' | 'contacted' | 'closed' | 'followup';
 type ChartSeriesFilter = 'all' | 'quotes' | 'messages';
 
@@ -75,6 +79,9 @@ interface QuoteItem {
   followUpNote?: string;
   adminLastReply?: string;
   adminLastRepliedAt?: any;
+  clientDecision?: 'approved' | 'revision_requested';
+  clientDecisionNote?: string;
+  clientDecisionAt?: any;
   createdAt?: any;
 }
 
@@ -797,6 +804,8 @@ export default function Admin() {
       items: [
         { id: 'quotes', label: 'Demandes de devis', icon: <Briefcase size={16} />, badge: newQuotesCount },
         { id: 'messages', label: 'Messages clients', icon: <Mail size={16} />, badge: newMessagesCount },
+        { id: 'appointments', label: 'Rendez-vous', icon: <Calendar size={16} /> },
+        { id: 'newsletter', label: 'Newsletter & Modèles', icon: <Send size={16} /> },
       ],
     },
     {
@@ -817,6 +826,14 @@ export default function Admin() {
     messages: {
       title: 'Messages clients',
       subtitle: 'Consultez et traitez les messages envoyés depuis le formulaire de contact.',
+    },
+    appointments: {
+      title: 'Rendez-vous & Audits',
+      subtitle: 'Gérez les réservations /rendez-vous et bloquez vos indisponibilités.',
+    },
+    newsletter: {
+      title: 'Newsletter & Modèles d’emails',
+      subtitle: 'Diffusez des campagnes, exportez vos abonnés et créez vos modèles réutilisables.',
     },
     pages: {
       title: 'Studio CMS',
@@ -1865,13 +1882,39 @@ export default function Admin() {
                               </div>
                             </div>
 
-                            <div className="py-5">
-                              <p className={`text-xs font-medium mb-2 ${t.muted}`}>Détails du projet</p>
-                              <p
-                                className={`text-sm leading-relaxed whitespace-pre-wrap border rounded-xl p-4 ${t.subSurface} ${t.heading}`}
-                              >
-                                {selectedQuote.details}
-                              </p>
+                            <div className="py-5 space-y-4">
+                              {selectedQuote.clientDecision && (
+                                <div
+                                  className={`rounded-xl border p-3.5 text-xs ${
+                                    selectedQuote.clientDecision === 'approved'
+                                      ? 'bg-emerald-500/12 border-emerald-400/35 text-emerald-200'
+                                      : 'bg-amber-500/12 border-amber-400/35 text-amber-200'
+                                  }`}
+                                >
+                                  <p className="font-bold">
+                                    Décision client :{' '}
+                                    {selectedQuote.clientDecision === 'approved'
+                                      ? 'Devis approuvé'
+                                      : 'Révision demandée'}
+                                    {selectedQuote.clientDecisionAt?.toDate
+                                      ? ` · ${formatDate(selectedQuote.clientDecisionAt)}`
+                                      : ''}
+                                  </p>
+                                  {selectedQuote.clientDecisionNote && (
+                                    <p className="mt-1 whitespace-pre-wrap opacity-90">
+                                      {selectedQuote.clientDecisionNote}
+                                    </p>
+                                  )}
+                                </div>
+                              )}
+                              <div>
+                                <p className={`text-xs font-medium mb-2 ${t.muted}`}>Détails du projet</p>
+                                <p
+                                  className={`text-sm leading-relaxed whitespace-pre-wrap border rounded-xl p-4 ${t.subSurface} ${t.heading}`}
+                                >
+                                  {selectedQuote.details}
+                                </p>
+                              </div>
                             </div>
 
                             <AdminCrmActions
@@ -2160,6 +2203,16 @@ export default function Admin() {
                   )}
                 </div>
               </motion.div>
+            )}
+
+            {/* APPOINTMENTS TAB */}
+            {activeTab === 'appointments' && (
+              <AdminAppointmentsTab t={{ ...t, surface: t.card }} isDark={isDark} />
+            )}
+
+            {/* NEWSLETTER & EMAIL TEMPLATES TAB */}
+            {activeTab === 'newsletter' && (
+              <AdminEmailStudioTab t={{ ...t, surface: t.card }} isDark={isDark} />
             )}
 
             {/* PAGES CMS TAB */}

@@ -64,7 +64,8 @@ service cloud.firestore {
              data.keys().hasOnly([
                'name', 'email', 'serviceType', 'budgetRange', 'details', 'createdAt', 'status',
                'attachmentName', 'trackingCode', 'estimatedTotalFcfa',
-               'followUpDate', 'followUpNote', 'adminLastReply', 'adminLastRepliedAt'
+               'followUpDate', 'followUpNote', 'adminLastReply', 'adminLastRepliedAt',
+               'clientDecision', 'clientDecisionNote', 'clientDecisionAt'
              ]) &&
              data.name is string && data.name.size() <= 200 &&
              data.email is string && data.email.size() <= 200 &&
@@ -79,14 +80,18 @@ service cloud.firestore {
              (!('followUpDate' in data) || (data.followUpDate is string && (data.followUpDate.size() == 0 || data.followUpDate.matches('^\\d{4}-\\d{2}-\\d{2}$')))) &&
              (!('followUpNote' in data) || (data.followUpNote is string && data.followUpNote.size() <= 1000)) &&
              (!('adminLastReply' in data) || (data.adminLastReply is string && data.adminLastReply.size() <= 4000)) &&
-             (!('adminLastRepliedAt' in data) || data.adminLastRepliedAt is timestamp);
+             (!('adminLastRepliedAt' in data) || data.adminLastRepliedAt is timestamp) &&
+             (!('clientDecision' in data) || data.clientDecision in ['approved', 'revision_requested']) &&
+             (!('clientDecisionNote' in data) || (data.clientDecisionNote is string && data.clientDecisionNote.size() <= 1000)) &&
+             (!('clientDecisionAt' in data) || data.clientDecisionAt is timestamp);
     }
 
     function isValidQuoteTracking(data) {
       return data.keys().hasAll(['trackingCode', 'serviceType', 'budgetRange', 'status', 'createdAt', 'updatedAt']) &&
              data.keys().hasOnly([
                'trackingCode', 'quoteId', 'clientFirstName', 'serviceType',
-               'budgetRange', 'status', 'publicNote', 'createdAt', 'updatedAt'
+               'budgetRange', 'status', 'publicNote', 'clientDecision',
+               'clientDecisionNote', 'clientDecisionAt', 'createdAt', 'updatedAt'
              ]) &&
              data.trackingCode is string && data.trackingCode.size() >= 8 && data.trackingCode.size() <= 32 &&
              data.trackingCode.matches('^IP-[A-Z0-9\\-]+$') &&
@@ -96,6 +101,9 @@ service cloud.firestore {
              data.budgetRange is string && data.budgetRange.size() <= 120 &&
              data.status in ['new', 'reviewed', 'contacted', 'closed'] &&
              (!('publicNote' in data) || (data.publicNote is string && data.publicNote.size() <= 1000)) &&
+             (!('clientDecision' in data) || data.clientDecision in ['approved', 'revision_requested']) &&
+             (!('clientDecisionNote' in data) || (data.clientDecisionNote is string && data.clientDecisionNote.size() <= 1000)) &&
+             (!('clientDecisionAt' in data) || data.clientDecisionAt is timestamp) &&
              data.createdAt is timestamp &&
              data.updatedAt is timestamp;
     }
@@ -151,7 +159,7 @@ service cloud.firestore {
              (!('notes' in data) || (data.notes is string && data.notes.size() <= 2000)) &&
              data.status in ['scheduled', 'confirmed', 'completed', 'cancelled'] &&
              (!('sourceMessageId' in data) || (data.sourceMessageId is string && data.sourceMessageId.size() <= 128)) &&
-             (!('sourceChannel' in data) || data.sourceChannel in ['email', 'whatsapp', 'web_widget', 'manual']) &&
+             (!('sourceChannel' in data) || data.sourceChannel in ['email', 'whatsapp', 'web_widget', 'web_booking', 'manual']) &&
              (!('whatsappConversationId' in data) || (data.whatsappConversationId is string && data.whatsappConversationId.size() <= 128)) &&
              (!('googleEventId' in data) || (data.googleEventId is string && data.googleEventId.size() <= 256)) &&
              (!('googleCalendarLink' in data) || (data.googleCalendarLink is string && data.googleCalendarLink.size() <= 500)) &&
@@ -270,6 +278,38 @@ service cloud.firestore {
              data.isAdmin is bool;
     }
 
+    function isValidBookingSlot(data) {
+      return data.keys().hasAll(['slotKey', 'date', 'time', 'status', 'createdAt']) &&
+             data.keys().hasOnly(['slotKey', 'date', 'time', 'status', 'appointmentId', 'createdAt']) &&
+             data.slotKey is string && data.slotKey.matches('^\\d{4}-\\d{2}-\\d{2}_\\d{2}-\\d{2}$') &&
+             data.date is string && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+             data.time is string && data.time.matches('^\\d{2}:\\d{2}$') &&
+             data.status in ['booked', 'blocked'] &&
+             (!('appointmentId' in data) || (data.appointmentId is string && data.appointmentId.size() <= 128)) &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidNewsletterSubscriber(data) {
+      return data.keys().hasAll(['email', 'status', 'source', 'createdAt']) &&
+             data.keys().hasOnly(['email', 'name', 'source', 'status', 'createdAt']) &&
+             data.email is string && data.email.size() > 4 && data.email.size() <= 180 &&
+             data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$') &&
+             (!('name' in data) || (data.name is string && data.name.size() <= 120)) &&
+             data.source in ['footer', 'admin', 'contact', 'booking'] &&
+             data.status in ['active', 'unsubscribed'] &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidEmailTemplate(data) {
+      return data.keys().hasAll(['name', 'category', 'subject', 'body', 'updatedAt']) &&
+             data.keys().hasOnly(['name', 'category', 'subject', 'body', 'updatedAt']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() <= 120 &&
+             data.category in ['reply', 'quote', 'newsletter', 'appointment'] &&
+             data.subject is string && data.subject.size() > 0 && data.subject.size() <= 240 &&
+             data.body is string && data.body.size() > 0 && data.body.size() <= 12000 &&
+             data.updatedAt is timestamp;
+    }
+
     match /pages/{pageId} {
       allow read: if true;
       allow create, update: if isAdmin() && isValidId(pageId) && isValidPage(incoming()) &&
@@ -298,9 +338,17 @@ service cloud.firestore {
       allow read: if isAdmin() || (isSignedIn() && existing().email == request.auth.token.email);
       allow create: if isValidId(quoteId) && isValidQuote(incoming()) && incoming().status == 'new' &&
                     !('followUpDate' in incoming()) && !('followUpNote' in incoming()) &&
-                    !('adminLastReply' in incoming()) && !('adminLastRepliedAt' in incoming());
-      allow update: if isAdmin() && isValidId(quoteId) && isValidQuote(incoming()) &&
-                    incoming().createdAt == existing().createdAt;
+                    !('adminLastReply' in incoming()) && !('adminLastRepliedAt' in incoming()) &&
+                    !('clientDecision' in incoming()) && !('clientDecisionNote' in incoming()) &&
+                    !('clientDecisionAt' in incoming());
+      allow update: if isValidId(quoteId) && (
+                      (isAdmin() && isValidQuote(incoming()) && incoming().createdAt == existing().createdAt) ||
+                      (isSignedIn() && existing().email == request.auth.token.email &&
+                        isValidQuote(incoming()) &&
+                        incoming().diff(existing()).affectedKeys().hasOnly(['clientDecision', 'clientDecisionNote', 'clientDecisionAt']) &&
+                        incoming().clientDecision in ['approved', 'revision_requested'] &&
+                        incoming().clientDecisionAt == request.time)
+                    );
       allow delete: if isAdmin() && isValidId(quoteId);
 
       match /comments/{commentId} {
@@ -318,12 +366,21 @@ service cloud.firestore {
       allow create: if isValidId(trackingCode) && isValidQuoteTracking(incoming()) &&
                     incoming().trackingCode == trackingCode &&
                     incoming().status == 'new' &&
+                    !('clientDecision' in incoming()) &&
                     incoming().createdAt == request.time &&
                     incoming().updatedAt == request.time;
-      allow update: if isAdmin() && isValidId(trackingCode) && isValidQuoteTracking(incoming()) &&
+      allow update: if isValidId(trackingCode) && isValidQuoteTracking(incoming()) &&
                     incoming().trackingCode == existing().trackingCode &&
                     incoming().createdAt == existing().createdAt &&
-                    incoming().updatedAt == request.time;
+                    incoming().updatedAt == request.time && (
+                      isAdmin() ||
+                      (isSignedIn() &&
+                        existing().quoteId is string &&
+                        get(/databases/$(database)/documents/quotes/$(existing().quoteId)).data.email == request.auth.token.email &&
+                        incoming().diff(existing()).affectedKeys().hasOnly(['clientDecision', 'clientDecisionNote', 'clientDecisionAt', 'updatedAt']) &&
+                        incoming().clientDecision in ['approved', 'revision_requested'] &&
+                        incoming().clientDecisionAt == request.time)
+                    );
       allow delete: if isAdmin() && isValidId(trackingCode);
     }
 
@@ -343,10 +400,50 @@ service cloud.firestore {
 
     match /appointments/{appointmentId} {
       allow read: if isAdmin() || (isSignedIn() && existing().clientEmail == request.auth.token.email);
-      allow create: if isAdmin() && isValidId(appointmentId) && isValidAppointment(incoming());
+      allow create: if isValidId(appointmentId) && isValidAppointment(incoming()) && (
+                      isAdmin() ||
+                      (incoming().status == 'scheduled' &&
+                        incoming().createdByAi == false &&
+                        incoming().sourceChannel == 'web_booking' &&
+                        !('googleEventId' in incoming()) &&
+                        !('googleCalendarLink' in incoming()) &&
+                        !('reminderSentAt' in incoming()) &&
+                        incoming().createdAt == request.time)
+                    );
       allow update: if isAdmin() && isValidId(appointmentId) && isValidAppointment(incoming()) &&
                     incoming().createdAt == existing().createdAt;
       allow delete: if isAdmin() && isValidId(appointmentId);
+    }
+
+    match /booking_slots/{slotKey} {
+      allow read: if true;
+      allow create: if slotKey.matches('^\\d{4}-\\d{2}-\\d{2}_\\d{2}-\\d{2}$') &&
+                    isValidBookingSlot(incoming()) &&
+                    incoming().slotKey == slotKey &&
+                    incoming().createdAt == request.time &&
+                    (isAdmin() || incoming().status == 'booked');
+      allow update: if isAdmin() && isValidBookingSlot(incoming()) &&
+                    incoming().slotKey == existing().slotKey &&
+                    incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && slotKey.matches('^\\d{4}-\\d{2}-\\d{2}_\\d{2}-\\d{2}$');
+    }
+
+    match /newsletter_subscribers/{subscriberId} {
+      allow read: if isAdmin();
+      allow create: if isValidId(subscriberId) && isValidNewsletterSubscriber(incoming()) &&
+                    incoming().status == 'active' &&
+                    incoming().createdAt == request.time &&
+                    (isAdmin() || incoming().source in ['footer', 'contact', 'booking']);
+      allow update: if isAdmin() && isValidId(subscriberId) && isValidNewsletterSubscriber(incoming()) &&
+                    incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(subscriberId);
+    }
+
+    match /email_templates/{templateId} {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(templateId) && isValidEmailTemplate(incoming()) &&
+                            incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(templateId);
     }
 
     match /notifications/{notificationId} {

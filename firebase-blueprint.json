@@ -58,6 +58,9 @@
         "followUpNote": { "type": "string", "maxLength": 1000 },
         "adminLastReply": { "type": "string", "maxLength": 4000 },
         "adminLastRepliedAt": { "type": "number" },
+        "clientDecision": { "type": "string", "enum": ["approved", "revision_requested"] },
+        "clientDecisionNote": { "type": "string", "maxLength": 1000 },
+        "clientDecisionAt": { "type": "number" },
         "createdAt": { "type": "number" },
         "status": { "type": "string", "enum": ["new", "reviewed", "contacted", "closed"] }
       },
@@ -75,6 +78,9 @@
         "budgetRange": { "type": "string", "maxLength": 120 },
         "status": { "type": "string", "enum": ["new", "reviewed", "contacted", "closed"] },
         "publicNote": { "type": "string", "maxLength": 1000 },
+        "clientDecision": { "type": "string", "enum": ["approved", "revision_requested"] },
+        "clientDecisionNote": { "type": "string", "maxLength": 1000 },
+        "clientDecisionAt": { "type": "number" },
         "createdAt": { "type": "number" },
         "updatedAt": { "type": "number" }
       },
@@ -123,7 +129,7 @@
         "notes": { "type": "string", "maxLength": 2000 },
         "status": { "type": "string", "enum": ["scheduled", "confirmed", "completed", "cancelled"] },
         "sourceMessageId": { "type": "string", "maxLength": 128 },
-        "sourceChannel": { "type": "string", "enum": ["email", "whatsapp", "web_widget", "manual"] },
+        "sourceChannel": { "type": "string", "enum": ["email", "whatsapp", "web_widget", "web_booking", "manual"] },
         "whatsappConversationId": { "type": "string", "maxLength": 128 },
         "googleEventId": { "type": "string", "maxLength": 256 },
         "googleCalendarLink": { "type": "string", "maxLength": 500 },
@@ -214,6 +220,46 @@
       },
       "required": ["autoReplyEnabled", "autoBookCalendar", "languagesEnabled", "businessHours", "pricingGuide", "welcomeMessage", "reminderLeadHours", "followUpDelayHours", "updatedAt"]
     },
+    "BookingSlot": {
+      "title": "Booking Slot",
+      "description": "Non-PII reservation marker keyed by YYYY-MM-DD_HH-MM so public visitors see unavailable audit slots without reading client details.",
+      "type": "object",
+      "properties": {
+        "slotKey": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}_\\d{2}-\\d{2}$" },
+        "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "time": { "type": "string", "pattern": "^\\d{2}:\\d{2}$" },
+        "status": { "type": "string", "enum": ["booked", "blocked"] },
+        "appointmentId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["slotKey", "date", "time", "status", "createdAt"]
+    },
+    "NewsletterSubscriber": {
+      "title": "Newsletter Subscriber",
+      "description": "Email address subscribed to technical updates and promotions.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 180 },
+        "name": { "type": "string", "maxLength": 120 },
+        "source": { "type": "string", "enum": ["footer", "admin", "contact", "booking"] },
+        "status": { "type": "string", "enum": ["active", "unsubscribed"] },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["email", "status", "source", "createdAt"]
+    },
+    "EmailTemplate": {
+      "title": "Email Template",
+      "description": "Reusable email reply or newsletter template managed by Admin.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 120 },
+        "category": { "type": "string", "enum": ["reply", "quote", "newsletter", "appointment"] },
+        "subject": { "type": "string", "maxLength": 240 },
+        "body": { "type": "string", "maxLength": 12000 },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["name", "category", "subject", "body", "updatedAt"]
+    },
     "Mail": {
       "title": "Mail",
       "description": "Used by the Firebase Trigger Email extension.",
@@ -276,6 +322,18 @@
     "whatsapp_settings/{settingId}": {
       "schema": { "$ref": "#/entities/WhatsAppSettings" },
       "description": "Configuration for the WhatsApp Business AI assistant"
+    },
+    "booking_slots/{slotKey}": {
+      "schema": { "$ref": "#/entities/BookingSlot" },
+      "description": "Non-PII booked or blocked site-audit time slots"
+    },
+    "newsletter_subscribers/{subscriberId}": {
+      "schema": { "$ref": "#/entities/NewsletterSubscriber" },
+      "description": "Newsletter subscriber list managed in Admin"
+    },
+    "email_templates/{templateId}": {
+      "schema": { "$ref": "#/entities/EmailTemplate" },
+      "description": "Reusable admin email reply and newsletter templates"
     },
     "mail/{mailId}": {
       "schema": { "$ref": "#/entities/Mail" },

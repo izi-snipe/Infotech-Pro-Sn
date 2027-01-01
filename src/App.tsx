@@ -15,6 +15,7 @@ import About from './pages/About';
 import Streaming from './pages/Streaming';
 import Contact from './pages/Contact';
 import TrackQuote from './pages/TrackQuote';
+import Booking from './pages/Booking';
 import Admin from './pages/Admin';
 
 interface ErrorBoundaryProps {
@@ -86,6 +87,7 @@ export default function App() {
                 <Route path="/services" element={<Services />} />
                 <Route path="/about" element={<About />} />
                 <Route path="/streaming" element={<Streaming />} />
+                <Route path="/rendez-vous" element={<Booking />} />
                 <Route path="/contact" element={<Contact />} />
                 <Route path="/suivi" element={<TrackQuote />} />
                 <Route path="/admin" element={<Admin />} />

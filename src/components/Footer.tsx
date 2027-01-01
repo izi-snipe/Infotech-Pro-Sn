@@ -46,6 +46,14 @@ export default function Footer() {
       const subscriberName = trimmed.split('@')[0].slice(0, 80) || 'Abonné Infolettre';
       const subscriberEmail = trimmed.slice(0, 180);
 
+      await addDoc(collection(db, 'newsletter_subscribers'), {
+        email: subscriberEmail.toLowerCase(),
+        name: subscriberName,
+        source: 'footer',
+        status: 'active',
+        createdAt: serverTimestamp(),
+      });
+
       await addDoc(collection(db, 'messages'), {
         name: subscriberName,
         email: subscriberEmail,
@@ -328,6 +336,11 @@ export default function Footer() {
                     Accès
                   </p>
                   <ul className="space-y-2.5 text-xs font-medium text-slate-200/90">
+                    <li>
+                      <Link to="/rendez-vous" className="hover:text-sky-300 transition-colors font-semibold text-emerald-200">
+                        Réserver un audit
+                      </Link>
+                    </li>
                     <li>
                       <Link to="/suivi" className="hover:text-sky-300 transition-colors font-semibold text-sky-200">
                         {t('footer.trackLink')}

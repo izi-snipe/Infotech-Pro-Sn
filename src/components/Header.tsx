@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
+  Calendar,
   Compass,
   Home,
   Menu,
@@ -46,6 +47,7 @@ export default function Header() {
     { name: t('nav.services'), path: '/services', icon: Compass },
     { name: t('nav.streaming'), path: '/streaming', icon: Radio },
     { name: t('nav.about'), path: '/about', icon: User },
+    { name: 'Audit', path: '/rendez-vous', icon: Calendar },
     { name: t('nav.track'), path: '/suivi', icon: SearchCheck },
     { name: t('nav.contact'), path: '/contact', icon: MessageSquare },
   ];
@@ -95,7 +97,7 @@ export default function Header() {
                 to={link.path}
                 onClick={(e) => handleLinkClick(e, link.path)}
                 className={cn(
-                  'relative px-3.5 py-2.5 rounded-full text-sm transition-colors duration-200 flex items-center gap-1.5 whitespace-nowrap shrink-0',
+                  'relative px-2.5 xl:px-3.5 py-2 rounded-full text-xs xl:text-sm transition-colors duration-200 flex items-center gap-1.5 whitespace-nowrap shrink-0',
                   isSelected
                     ? 'text-[#141518] font-semibold'
                     : 'text-white/85 font-medium hover:text-white hover:bg-white/10'

@@ -207,6 +207,75 @@ export async function sendAdminReplyEmail(params: {
   }
 }
 
+export async function sendNewsletterBroadcast(params: {
+  idToken: string;
+  recipients: string[];
+  subject: string;
+  body: string;
+  ctaLabel?: string;
+  ctaUrl?: string;
+}): Promise<{
+  ok: boolean;
+  sent: number;
+  failed: number;
+  total: number;
+  provider?: string;
+  reason?: string;
+  error?: string;
+}> {
+  try {
+    const res = await fetch(apiUrl('/api/admin/newsletter-broadcast'), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${params.idToken}`,
+      },
+      body: JSON.stringify({
+        recipients: params.recipients,
+        subject: params.subject,
+        body: params.body,
+        ctaLabel: params.ctaLabel,
+        ctaUrl: params.ctaUrl,
+      }),
+    });
+    const data = await safeParseJsonResponse<{
+      ok?: boolean;
+      sent?: number;
+      failed?: number;
+      total?: number;
+      provider?: string;
+      reason?: string;
+      error?: string;
+    }>(res);
+    if (!res.ok) {
+      return {
+        ok: false,
+        sent: 0,
+        failed: params.recipients.length,
+        total: params.recipients.length,
+        error: data.error || `Erreur serveur (${res.status})`,
+      };
+    }
+    return {
+      ok: Boolean(data.ok),
+      sent: Number(data.sent || 0),
+      failed: Number(data.failed || 0),
+      total: Number(data.total || params.recipients.length),
+      provider: data.provider,
+      reason: data.reason,
+      error: data.error,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      sent: 0,
+      failed: params.recipients.length,
+      total: params.recipients.length,
+      error: err instanceof Error ? err.message : 'Erreur réseau lors de la diffusion.',
+    };
+  }
+}
+
 export function generateTrackingCode(): string {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const bytes = new Uint8Array(8);
