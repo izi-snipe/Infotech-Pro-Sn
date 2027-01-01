@@ -9,7 +9,6 @@ import {
   updateDoc,
   doc,
   deleteDoc,
-  setDoc,
   serverTimestamp,
 } from 'firebase/firestore';
 import { signInWithPopup, GoogleAuthProvider, signOut } from 'firebase/auth';
@@ -23,14 +22,12 @@ import {
   Layers,
   LogOut,
   Search,
-  Save,
   Trash2,
   ExternalLink,
   Clock,
   CheckCircle2,
   AlertCircle,
   MessageSquare,
-  RotateCcw,
   XCircle,
   Reply,
   Inbox,
@@ -46,15 +43,22 @@ import {
   CheckSquare,
   Download,
   ArrowRight,
+  FileDown,
+  Paperclip,
+  CalendarClock,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
 import QuoteDiscussion from '../components/QuoteDiscussion';
 import LampLogin from '../components/LampLogin';
 import PageBackdrop from '../components/PageBackdrop';
+import CmsStudio from '../components/cms/CmsStudio';
+import AdminCrmActions, { mapAdminStatusToTracking } from '../components/admin/AdminCrmActions';
+import { CMS_MODULES, CmsModuleSlug } from '../lib/cmsConfig';
+import { downloadQuotePdf } from '../lib/pdfQuote';
 
 type TabId = 'overview' | 'quotes' | 'messages' | 'pages';
-type StatusFilter = 'all' | 'new' | 'reviewed' | 'contacted' | 'closed';
+type StatusFilter = 'all' | 'new' | 'reviewed' | 'contacted' | 'closed' | 'followup';
 type ChartSeriesFilter = 'all' | 'quotes' | 'messages';
 
 interface QuoteItem {
@@ -65,6 +69,12 @@ interface QuoteItem {
   budgetRange: string;
   details: string;
   status: string;
+  trackingCode?: string;
+  attachmentName?: string;
+  followUpDate?: string;
+  followUpNote?: string;
+  adminLastReply?: string;
+  adminLastRepliedAt?: any;
   createdAt?: any;
 }
 
@@ -75,134 +85,12 @@ interface MessageItem {
   subject: string;
   message: string;
   status: string;
+  followUpDate?: string;
+  followUpNote?: string;
+  adminLastReply?: string;
+  adminLastRepliedAt?: any;
   createdAt?: any;
 }
-
-const PAGES_CONFIG: Record<string, { title: string; route: string; description: string; defaultContent: Record<string, string> }> = {
-  home: {
-    title: 'Accueil',
-    route: '/',
-    description: 'Textes principaux de la page d’accueil et blocs de services.',
-    defaultContent: {
-      heroBadge: 'Expertise Certifiée',
-      heroTitle: "L'informatique <br /> sans compromis.",
-      heroSubtitle:
-        'Partenaire technique privilégié sur la Petite Côte pour vos installations Starlink, vidéosurveillance, logiciels de gestion et développements Web.',
-      starlinkTitle: 'Installation Starlink',
-      starlinkDesc: 'Haut débit par satellite partout, même en zone isolée. Vitesse stable et latence faible.',
-      logicielTitle: 'Logiciels de Gestion Pro',
-      logicielDesc:
-        'Installation et configuration de solutions de gestion sur mesure pour automatiser votre activité : suivi des ventes, gestion des stocks, et comptabilité.',
-      videoTitle: 'Vidéosurveillance',
-      videoDesc: 'Accès distant HD sur smartphone pour votre villa ou commerce.',
-      webTitle: 'Développement Web',
-      webDesc: 'Applications sur mesure et sites vitrines optimisés SEO.',
-      urgentText: 'Disponible 24h/7 pour interventions à domicile',
-      urgentPhone: '+221 76 695 27 67',
-    },
-  },
-  about: {
-    title: 'À Propos',
-    route: '/about',
-    description: 'Présentation de l’agence, mission, vision et salons technologiques.',
-    defaultContent: {
-      badge: "À propos d'Infotech Pro Sn",
-      title: 'Expertise technique, engagement local.',
-      subtitle:
-        "Infotech Pro Sn est née de la volonté d'offrir un support technique de haut niveau à Saly et Mbour, alliant réactivité internationale et proximité sénégalaise.",
-      histoireTitle: 'Notre Histoire',
-      histoireP1:
-        "Basée au cœur de la Petite Côte, notre agence s'est rapidement imposée comme le partenaire de confiance des particuliers et des professionnels exigeants.",
-      histoireP2:
-        "De l'installation de solutions de connectivité par satellite à la sécurisation des espaces par la vidéosurveillance intelligente, nous repoussons les limites du possible.",
-      mission: 'Simplifier la technologie pour nos clients au quotidien.',
-      vision: 'Devenir le pilier technologique de la Petite Côte.',
-      event1Badge: 'Présence Internationale',
-      event1Title: 'GITEX Africa',
-      event1Image: 'https://gitexafrica.com/images/gitex-africa-logo.svg',
-      event1Desc:
-        "Infotech Pro Sn est fière de participer aux événements majeurs de l'innovation technologique en Afrique. Le GITEX Africa nous permet de découvrir les dernières avancées du secteur et de nouer des partenariats stratégiques pour vous offrir les solutions de demain.",
-      event1Tag: 'Veille technologique & Innovation continue',
-      event2Badge: 'Partenariat ERP',
-      event2Title: 'Odoo Show',
-      event2Image: 'https://upload.wikimedia.org/wikipedia/commons/4/4d/Odoo_logo_rgb.svg',
-      event2Desc:
-        "Notre participation active à l'Odoo Show réaffirme notre expertise dans l'intégration de solutions de gestion d'entreprise. Cet événement est l'occasion d'échanger sur les meilleures pratiques et de certifier nos compétences sur la plateforme Odoo.",
-      event2Tag: 'Expertise certifiée & Solutions de gestion intégrées',
-      event3Badge: 'Cybersécurité Mondiale',
-      event3Title: 'GISEC Global',
-      event3Image: 'https://gisec.ae/images/GisecUpdatedLogo_as.png',
-      event3Desc:
-        "Nous participons au salon international de la cybersécurité GISEC pour rester à la pointe des solutions de protection des données et d'infrastructures informatiques. Cet événement incontournable nous permet de renforcer notre pôle sécurité.",
-      event3Tag: 'Sécurité & Protection des données',
-    },
-  },
-  services: {
-    title: 'Services',
-    route: '/services',
-    description: 'En-tête et présentation générale du catalogue de prestations.',
-    defaultContent: {
-      badge: 'Nos Services',
-      title: "L'expertise technique à votre service.",
-      subtitle:
-        "Nous couvrons l'ensemble de vos besoins technologiques. De l'infrastructure réseau à la création de votre identité numérique.",
-    },
-  },
-  streaming: {
-    title: 'Streaming & Média',
-    route: '/streaming',
-    description: 'Offre de captation multicaméra, régie et diffusion broadcast.',
-    defaultContent: {
-      badge: 'Entreprise & Événementiel',
-      title: 'Captation & Live Streaming',
-      subtitle:
-        "Nous proposons des solutions professionnelles sur-mesure pour la couverture de vos événements. De la captation d'image à la diffusion en direct, en passant par le montage vidéo et la visioconférence.",
-      heroTitle: 'Qualité Broadcast pour vos événements',
-      heroDesc:
-        "Faites rayonner votre entreprise à l'international grâce à une diffusion en direct stable et professionnelle sur les plateformes de votre choix.",
-    },
-  },
-};
-
-const FIELD_LABELS: Record<string, string> = {
-  heroBadge: 'Sur-titre Hero',
-  heroTitle: 'Titre principal',
-  heroSubtitle: 'Sous-titre principal',
-  starlinkTitle: 'Titre Starlink',
-  starlinkDesc: 'Description Starlink',
-  logicielTitle: 'Titre Logiciels',
-  logicielDesc: 'Description Logiciels',
-  videoTitle: 'Titre Vidéosurveillance',
-  videoDesc: 'Description Vidéosurveillance',
-  webTitle: 'Titre Développement Web',
-  webDesc: 'Description Développement Web',
-  urgentText: 'Bandeau disponibilité',
-  urgentPhone: 'Téléphone urgence',
-  badge: 'Sur-titre',
-  title: 'Titre de la page',
-  subtitle: 'Sous-titre',
-  histoireTitle: 'Titre section histoire',
-  histoireP1: 'Histoire — Paragraphe 1',
-  histoireP2: 'Histoire — Paragraphe 2',
-  mission: 'Notre Mission',
-  vision: 'Notre Vision',
-  event1Badge: 'Événement 1 — Catégorie',
-  event1Title: 'Événement 1 — Nom',
-  event1Image: 'Événement 1 — URL du logo',
-  event1Desc: 'Événement 1 — Description',
-  event1Tag: 'Événement 1 — Point fort',
-  event2Badge: 'Événement 2 — Catégorie',
-  event2Title: 'Événement 2 — Nom',
-  event2Image: 'Événement 2 — URL du logo',
-  event2Desc: 'Événement 2 — Description',
-  event2Tag: 'Événement 2 — Point fort',
-  event3Badge: 'Événement 3 — Catégorie',
-  event3Title: 'Événement 3 — Nom',
-  event3Image: 'Événement 3 — URL du logo',
-  event3Desc: 'Événement 3 — Description',
-  event3Tag: 'Événement 3 — Point fort',
-  heroDesc: 'Description bannière',
-};
 
 function formatDate(ts: any, compact = false) {
   if (!ts || typeof ts.toDate !== 'function') return 'Récent';
@@ -418,12 +306,8 @@ export default function Admin() {
     label: string;
   } | null>(null);
 
-  // CMS State
-  const [selectedPage, setSelectedPage] = useState<string>('home');
-  const [pageData, setPageData] = useState<Record<string, string>>({});
-  const [initialPageData, setInitialPageData] = useState<Record<string, string>>({});
-  const [isLoadingPage, setIsLoadingPage] = useState(false);
-  const [isSavingPage, setIsSavingPage] = useState(false);
+  // CMS Studio active module
+  const [selectedPage, setSelectedPage] = useState<CmsModuleSlug>('home');
 
   useEffect(() => {
     const unsubAuth = auth.onAuthStateChanged((currentUser) => {
@@ -475,47 +359,6 @@ export default function Admin() {
     };
   }, [user]);
 
-  useEffect(() => {
-    if (!user || activeTab !== 'pages') return;
-
-    const defaults = PAGES_CONFIG[selectedPage]?.defaultContent || {};
-    setIsLoadingPage(true);
-    setPageData(defaults);
-    setInitialPageData(defaults);
-
-    let settled = false;
-    const docRef = doc(db, 'pages', selectedPage);
-    const unsubscribe = onSnapshot(
-      docRef,
-      (docSnap) => {
-        let merged = defaults;
-        if (docSnap.exists() && docSnap.data().content) {
-          try {
-            const parsed = JSON.parse(docSnap.data().content);
-            merged = { ...defaults, ...parsed };
-          } catch {
-            merged = defaults;
-          }
-        }
-        if (!settled) {
-          settled = true;
-          setPageData(merged);
-          setInitialPageData(merged);
-          setIsLoadingPage(false);
-        }
-      },
-      (err) => {
-        console.error('CMS page load error:', err);
-        setIsLoadingPage(false);
-        if ((err as { code?: string })?.code === 'permission-denied') {
-          toast.error('Permissions Firestore insuffisantes pour charger cette page.');
-        }
-      }
-    );
-
-    return () => unsubscribe();
-  }, [user, activeTab, selectedPage]);
-
   const handleLogin = async () => {
     try {
       setError('');
@@ -540,11 +383,57 @@ export default function Admin() {
   ) => {
     try {
       await updateDoc(doc(db, collectionName, id), { status: newStatus });
+      if (collectionName === 'quotes') {
+        const target = quotes.find((q) => q.id === id);
+        if (target?.trackingCode) {
+          try {
+            await updateDoc(doc(db, 'quote_tracking', target.trackingCode), {
+              status: mapAdminStatusToTracking(newStatus),
+              updatedAt: serverTimestamp(),
+            });
+          } catch (trackErr) {
+            console.error('Could not sync quote_tracking status:', trackErr);
+          }
+        }
+      }
       toast.success('Statut mis à jour');
     } catch (err) {
       console.error(err);
       toast.error('Impossible de mettre à jour le statut');
     }
+  };
+
+  const todayIso = format(new Date(), 'yyyy-MM-dd');
+  const remindersDueCount = useMemo(() => {
+    const quoteDue = quotes.filter(
+      (q) => q.followUpDate && q.followUpDate <= todayIso && q.status !== 'closed'
+    ).length;
+    const msgDue = messages.filter(
+      (m) => m.followUpDate && m.followUpDate <= todayIso && m.status !== 'closed'
+    ).length;
+    return quoteDue + msgDue;
+  }, [quotes, messages, todayIso]);
+
+  const handleDownloadQuotePdf = (quote: QuoteItem) => {
+    downloadQuotePdf({
+      referenceCode: quote.trackingCode || `DEV-${quote.id.slice(0, 6).toUpperCase()}`,
+      lang: 'fr',
+      mode: 'quote',
+      issuedAt: quote.createdAt?.toDate ? quote.createdAt.toDate() : new Date(),
+      clientName: quote.name,
+      clientEmail: quote.email,
+      budgetLabel: quote.budgetRange,
+      notes: quote.details,
+      items: [
+        {
+          name: quote.serviceType || 'Prestation IT',
+          description: quote.details ? quote.details.slice(0, 220) : '',
+          quantity: 1,
+          unitPrice: 0,
+        },
+      ],
+    });
+    toast.success('PDF du devis téléchargé');
   };
 
   const confirmDelete = async () => {
@@ -561,35 +450,6 @@ export default function Admin() {
     } finally {
       setPendingDelete(null);
     }
-  };
-
-  const handlePageFieldChange = (key: string, value: string) => {
-    setPageData((prev) => ({ ...prev, [key]: value }));
-  };
-
-  const savePage = async () => {
-    setIsSavingPage(true);
-    try {
-      const payload = {
-        title: PAGES_CONFIG[selectedPage].title,
-        slug: selectedPage,
-        content: JSON.stringify(pageData),
-        updatedAt: serverTimestamp(),
-      };
-      await setDoc(doc(db, 'pages', selectedPage), payload);
-      setInitialPageData(pageData);
-      toast.success('Modifications enregistrées et publiées');
-    } catch (err) {
-      console.error(err);
-      toast.error("Erreur lors de l'enregistrement");
-    } finally {
-      setIsSavingPage(false);
-    }
-  };
-
-  const resetPageToDefaults = () => {
-    setPageData(PAGES_CONFIG[selectedPage].defaultContent);
-    toast('Valeurs par défaut chargées (cliquez sur Enregistrer pour appliquer)');
   };
 
   // Real computed metrics
@@ -699,12 +559,17 @@ export default function Admin() {
   const filteredQuotes = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return quotes.filter((item) => {
-      if (statusFilter !== 'all' && item.status !== statusFilter) return false;
+      if (statusFilter === 'followup') {
+        if (!item.followUpDate || item.status === 'closed') return false;
+      } else if (statusFilter !== 'all' && item.status !== statusFilter) {
+        return false;
+      }
       if (!q) return true;
       return (
         item.name?.toLowerCase().includes(q) ||
         item.email?.toLowerCase().includes(q) ||
         item.serviceType?.toLowerCase().includes(q) ||
+        item.trackingCode?.toLowerCase().includes(q) ||
         item.details?.toLowerCase().includes(q)
       );
     });
@@ -713,7 +578,11 @@ export default function Admin() {
   const filteredMessages = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return messages.filter((item) => {
-      if (statusFilter !== 'all' && item.status !== statusFilter) return false;
+      if (statusFilter === 'followup') {
+        if (!item.followUpDate || item.status === 'closed') return false;
+      } else if (statusFilter !== 'all' && item.status !== statusFilter) {
+        return false;
+      }
       if (!q) return true;
       return (
         item.name?.toLowerCase().includes(q) ||
@@ -773,11 +642,6 @@ export default function Admin() {
 
     return combined.slice(0, 7);
   }, [quotes, messages, searchQuery, overviewStatusFilter]);
-
-  const hasUnsavedPageChanges = useMemo(
-    () => JSON.stringify(pageData) !== JSON.stringify(initialPageData),
-    [pageData, initialPageData]
-  );
 
   const statusMeta = (status: string) => {
     switch (status) {
@@ -841,6 +705,7 @@ export default function Admin() {
           'bg-white/[0.06] backdrop-blur-xl border-white/15 text-white placeholder:text-slate-400',
         option: 'bg-[#0b172c] text-white',
         heading: 'text-white',
+        body: 'text-slate-200',
         muted: 'text-slate-300/75',
         divider: 'border-white/10',
         rowHover: 'hover:bg-white/[0.06]',
@@ -865,6 +730,7 @@ export default function Admin() {
           'bg-white/80 backdrop-blur-xl border-white/85 text-slate-900 placeholder:text-slate-500',
         option: 'bg-white text-slate-900',
         heading: 'text-slate-900',
+        body: 'text-slate-700',
         muted: 'text-slate-600',
         divider: 'border-slate-900/10',
         rowHover: 'hover:bg-white/55',
@@ -953,8 +819,8 @@ export default function Admin() {
       subtitle: 'Consultez et traitez les messages envoyés depuis le formulaire de contact.',
     },
     pages: {
-      title: 'Contenu CMS',
-      subtitle: 'Modifiez et publiez les textes de vos pages publiques.',
+      title: 'Studio CMS',
+      subtitle: 'Édition par sections, SEO, blocs dynamiques, brouillons et aperçu en direct.',
     },
   };
 
@@ -1105,7 +971,7 @@ export default function Admin() {
 
                         {item.id === 'pages' && pagesMenuOpen && (
                           <div className="mt-1.5 ml-4 pl-3 border-l border-white/15 space-y-1">
-                            {Object.keys(PAGES_CONFIG).map((slug) => {
+                            {(Object.keys(CMS_MODULES) as CmsModuleSlug[]).map((slug) => {
                               const isPageSelected = activeTab === 'pages' && selectedPage === slug;
                               return (
                                 <button
@@ -1122,7 +988,7 @@ export default function Admin() {
                                       : 'text-sky-100/65 hover:text-white'
                                   }`}
                                 >
-                                  {PAGES_CONFIG[slug].title}
+                                  {CMS_MODULES[slug].shortTitle}
                                 </button>
                               );
                             })}
@@ -1284,7 +1150,24 @@ export default function Admin() {
             </div>
 
             {activeTab === 'overview' && (
-              <div className="flex items-center gap-2.5 shrink-0">
+              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                {remindersDueCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab('quotes');
+                      setStatusFilter('followup');
+                    }}
+                    className={`px-3.5 py-2 text-xs font-semibold rounded-full border transition-all inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+                      isDark
+                        ? 'bg-amber-500/15 border-amber-400/30 text-amber-200 hover:bg-amber-500/25'
+                        : 'bg-amber-50 border-amber-200 text-amber-700'
+                    }`}
+                  >
+                    <CalendarClock size={14} />
+                    <span className="tabular-nums">{remindersDueCount} relance(s) à faire</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={handleExportCsv}
@@ -1420,8 +1303,8 @@ export default function Admin() {
                       <p className={`text-xs font-semibold ${t.heading}`}>Dossiers traités</p>
                       <ArrowRight size={13} className={`${t.muted} opacity-0 group-hover:opacity-100 transition-opacity`} />
                     </div>
-                    <p className={`text-[11px] mt-0.5 ${t.muted}`}>
-                      {Object.keys(PAGES_CONFIG).length} pages CMS publiées
+                    <p className={`text-[11px] mt-0.5 tabular-nums ${t.muted}`}>
+                      {Object.keys(CMS_MODULES).length} modules CMS actifs
                     </p>
                   </button>
                 </div>
@@ -1744,6 +1627,7 @@ export default function Admin() {
                         { id: 'reviewed', label: 'En cours' },
                         { id: 'contacted', label: 'En attente' },
                         { id: 'closed', label: 'Traités' },
+                        { id: 'followup', label: 'Relances' },
                       ] as { id: StatusFilter; label: string }[]
                     ).map((f) => {
                       const active = statusFilter === f.id;
@@ -1825,7 +1709,7 @@ export default function Admin() {
                                 </span>
                               </div>
                               <p className={`text-xs font-medium truncate mb-2 ${t.muted}`}>{quote.serviceType}</p>
-                              <div className="flex items-center gap-2 text-xs">
+                              <div className="flex items-center flex-wrap gap-2 text-xs">
                                 <span className={`inline-flex items-center gap-1 font-medium ${st.textClass}`}>
                                   {st.icon}
                                   {st.label}
@@ -1834,6 +1718,16 @@ export default function Admin() {
                                   ·
                                 </span>
                                 <span className={`truncate font-mono tabular-nums ${t.muted}`}>{quote.budgetRange}</span>
+                                {quote.followUpDate && quote.status !== 'closed' && (
+                                  <span
+                                    className={`inline-flex items-center gap-1 font-mono text-[10px] tabular-nums ml-auto ${
+                                      quote.followUpDate <= todayIso ? 'text-amber-400 font-bold' : t.muted
+                                    }`}
+                                  >
+                                    <CalendarClock size={11} />
+                                    {quote.followUpDate}
+                                  </span>
+                                )}
                               </div>
                             </button>
                           );
@@ -1911,12 +1805,22 @@ export default function Admin() {
                                   <option value="closed" className={t.option}>Traité</option>
                                 </select>
 
+                                <button
+                                  type="button"
+                                  onClick={() => handleDownloadQuotePdf(selectedQuote)}
+                                  className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl border transition-colors whitespace-nowrap cursor-pointer ${t.subSurface} ${t.heading}`}
+                                  title="Télécharger le devis en PDF"
+                                >
+                                  <FileDown size={14} />
+                                  <span>PDF</span>
+                                </button>
+
                                 <a
                                   href={`mailto:${selectedQuote.email}?subject=RE: Demande de devis - ${selectedQuote.serviceType}`}
                                   className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs rounded-xl transition-colors whitespace-nowrap ${t.accentBtn}`}
                                 >
                                   <Reply size={14} />
-                                  Répondre par email
+                                  Client mail
                                 </a>
 
                                 <button
@@ -1936,7 +1840,7 @@ export default function Admin() {
                               </div>
                             </div>
 
-                            <div className={`grid grid-cols-1 sm:grid-cols-2 gap-6 py-5 border-b ${t.divider}`}>
+                            <div className={`grid grid-cols-1 sm:grid-cols-3 gap-6 py-5 border-b ${t.divider}`}>
                               <div>
                                 <p className={`text-xs font-medium mb-1 ${t.muted}`}>Service demandé</p>
                                 <p className={`text-sm font-bold ${t.heading}`}>{selectedQuote.serviceType}</p>
@@ -1946,6 +1850,18 @@ export default function Admin() {
                                 <p className={`text-sm font-semibold font-mono tabular-nums ${t.heading}`}>
                                   {selectedQuote.budgetRange}
                                 </p>
+                              </div>
+                              <div>
+                                <p className={`text-xs font-medium mb-1 ${t.muted}`}>Code suivi / Pièce jointe</p>
+                                <p className={`text-xs font-mono tabular-nums ${t.heading}`}>
+                                  {selectedQuote.trackingCode || '—'}
+                                </p>
+                                {selectedQuote.attachmentName && (
+                                  <p className={`text-[11px] inline-flex items-center gap-1 mt-0.5 ${t.muted}`}>
+                                    <Paperclip size={11} />
+                                    <span>{selectedQuote.attachmentName}</span>
+                                  </p>
+                                )}
                               </div>
                             </div>
 
@@ -1957,6 +1873,22 @@ export default function Admin() {
                                 {selectedQuote.details}
                               </p>
                             </div>
+
+                            <AdminCrmActions
+                              collectionName="quotes"
+                              itemId={selectedQuote.id}
+                              recipientEmail={selectedQuote.email}
+                              recipientName={selectedQuote.name}
+                              defaultSubject={`RE: Demande de devis ${selectedQuote.trackingCode ? `[${selectedQuote.trackingCode}] ` : ''}- ${selectedQuote.serviceType}`}
+                              trackingCode={selectedQuote.trackingCode}
+                              currentStatus={selectedQuote.status}
+                              followUpDate={selectedQuote.followUpDate}
+                              followUpNote={selectedQuote.followUpNote}
+                              adminLastReply={selectedQuote.adminLastReply}
+                              adminLastRepliedAt={selectedQuote.adminLastRepliedAt}
+                              isDark={isDark}
+                              t={t}
+                            />
 
                             <QuoteDiscussion
                               quoteId={selectedQuote.id}
@@ -1999,6 +1931,7 @@ export default function Admin() {
                         { id: 'reviewed', label: 'En cours' },
                         { id: 'contacted', label: 'En attente' },
                         { id: 'closed', label: 'Traités' },
+                        { id: 'followup', label: 'Relances' },
                       ] as { id: StatusFilter; label: string }[]
                     ).map((f) => {
                       const active = statusFilter === f.id;
@@ -2087,6 +2020,16 @@ export default function Admin() {
                                   {st.icon}
                                   {st.label}
                                 </span>
+                                {msg.followUpDate && msg.status !== 'closed' && (
+                                  <span
+                                    className={`inline-flex items-center gap-1 font-mono text-[10px] tabular-nums ${
+                                      msg.followUpDate <= todayIso ? 'text-amber-400 font-bold' : t.muted
+                                    }`}
+                                  >
+                                    <CalendarClock size={11} />
+                                    {msg.followUpDate}
+                                  </span>
+                                )}
                               </div>
                             </button>
                           );
@@ -2195,6 +2138,21 @@ export default function Admin() {
                                 {selectedMessage.message}
                               </p>
                             </div>
+
+                            <AdminCrmActions
+                              collectionName="messages"
+                              itemId={selectedMessage.id}
+                              recipientEmail={selectedMessage.email}
+                              recipientName={selectedMessage.name}
+                              defaultSubject={`RE: ${selectedMessage.subject || 'Votre message'}`}
+                              currentStatus={selectedMessage.status}
+                              followUpDate={selectedMessage.followUpDate}
+                              followUpNote={selectedMessage.followUpNote}
+                              adminLastReply={selectedMessage.adminLastReply}
+                              adminLastRepliedAt={selectedMessage.adminLastRepliedAt}
+                              isDark={isDark}
+                              t={t}
+                            />
                           </motion.div>
                         )}
                       </AnimatePresence>
@@ -2206,155 +2164,13 @@ export default function Admin() {
 
             {/* PAGES CMS TAB */}
             {activeTab === 'pages' && (
-              <motion.div
-                key="tab-pages"
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
-                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-                className="max-w-[1360px] space-y-5"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                  <div>
-                    <h2 className={`text-lg font-bold ${t.heading}`}>
-                      Éditeur de contenu : {PAGES_CONFIG[selectedPage].title}
-                    </h2>
-                    <p className={`text-xs mt-0.5 ${t.muted}`}>{PAGES_CONFIG[selectedPage].description}</p>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    {hasUnsavedPageChanges && (
-                      <span className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${isDark ? 'bg-amber-500/15 border-amber-400/25 text-amber-200' : 'bg-amber-50 border-amber-200 text-amber-700'}`}>
-                        Modifications non enregistrées
-                      </span>
-                    )}
-                    <Link
-                      to={PAGES_CONFIG[selectedPage].route}
-                      className={`px-3.5 py-2 text-xs font-semibold rounded-xl border transition-colors flex items-center gap-1.5 whitespace-nowrap ${t.subSurface} ${t.heading}`}
-                    >
-                      <ExternalLink size={14} />
-                      <span>Voir la page</span>
-                    </Link>
-                    <button
-                      type="button"
-                      onClick={resetPageToDefaults}
-                      className={`px-3.5 py-2 text-xs font-semibold rounded-xl border transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${t.subSurface} ${t.muted} ${t.pillHover}`}
-                    >
-                      <RotateCcw size={14} />
-                      Par défaut
-                    </button>
-                    <button
-                      type="button"
-                      onClick={savePage}
-                      disabled={isSavingPage || isLoadingPage}
-                      className={`px-4 py-2 text-xs disabled:opacity-50 rounded-xl transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${t.accentBtn}`}
-                    >
-                      {isSavingPage ? (
-                        <div className="w-3.5 h-3.5 border-2 border-current/30 border-t-current rounded-full animate-spin" />
-                      ) : (
-                        <Save size={14} />
-                      )}
-                      Enregistrer
-                    </button>
-                  </div>
-                </div>
-
-                <div
-                  className={`border rounded-2xl overflow-hidden grid grid-cols-1 lg:grid-cols-[240px_1fr] divide-y lg:divide-y-0 lg:divide-x ${t.card} ${t.divider}`}
-                >
-                  <div className={`p-4 ${isDark ? 'bg-white/[0.025]' : 'bg-white/45'}`}>
-                    <p className={`text-xs font-semibold px-3 mb-2 ${t.muted}`}>Pages du site</p>
-                    <div className="flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible">
-                      {Object.keys(PAGES_CONFIG).map((slug) => {
-                        const isActive = selectedPage === slug;
-                        return (
-                          <button
-                            key={slug}
-                            type="button"
-                            onClick={() => setSelectedPage(slug)}
-                            className={`relative text-left px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center justify-between ${
-                              isActive
-                                ? isDark
-                                  ? 'text-slate-950 font-semibold'
-                                  : 'text-white font-semibold'
-                                : isDark
-                                  ? 'text-slate-300 hover:text-white hover:bg-white/[0.06]'
-                                  : 'text-slate-700 hover:text-slate-900 hover:bg-white/70'
-                            }`}
-                          >
-                            {isActive && (
-                              <motion.div
-                                layoutId="cms-page-pill"
-                                transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                                className={`absolute inset-0 rounded-xl ${isDark ? 'bg-white shadow-sm' : 'bg-slate-900 shadow-sm'}`}
-                              />
-                            )}
-                            <span className="relative z-10">{PAGES_CONFIG[slug].title}</span>
-                            {isActive && <ChevronRight size={15} className="relative z-10 hidden lg:block" />}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <div className="p-6 md:p-8 max-h-[700px] overflow-y-auto">
-                    {isLoadingPage ? (
-                      <div className="space-y-4">
-                        {[1, 2, 3, 4].map((n) => (
-                          <div key={n} className={`h-14 rounded-xl animate-pulse ${t.subSurface}`} />
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="space-y-5 max-w-3xl">
-                        {Object.keys(PAGES_CONFIG[selectedPage].defaultContent).map((key) => {
-                          const val = pageData[key] || '';
-                          const isImageField = key.toLowerCase().includes('image');
-                          const isLongText =
-                            !isImageField &&
-                            (val.length > 65 ||
-                              key.toLowerCase().includes('desc') ||
-                              key.toLowerCase().includes('subtitle') ||
-                              key.toLowerCase().includes('histoire'));
-                          const label = FIELD_LABELS[key] || key.replace(/([A-Z])/g, ' $1').trim();
-
-                          return (
-                            <div key={key} className="space-y-1.5">
-                              <label className={`block text-xs font-semibold ${t.heading}`}>{label}</label>
-                              {isLongText ? (
-                                <textarea
-                                  value={val}
-                                  onChange={(e) => handlePageFieldChange(key, e.target.value)}
-                                  rows={3}
-                                  className={`w-full px-3.5 py-2.5 text-sm border rounded-xl focus:ring-2 focus:ring-sky-400/40 focus:border-sky-400 outline-none transition-all resize-y ${t.input}`}
-                                />
-                              ) : (
-                                <div className="flex items-center gap-3">
-                                  <input
-                                    type="text"
-                                    value={val}
-                                    onChange={(e) => handlePageFieldChange(key, e.target.value)}
-                                    className={`flex-1 px-3.5 py-2.5 text-sm border rounded-xl focus:ring-2 focus:ring-sky-400/40 focus:border-sky-400 outline-none transition-all ${t.input}`}
-                                  />
-                                  {isImageField && val && (
-                                    <div className="w-16 h-10 rounded-lg border border-white/25 bg-white flex items-center justify-center p-1 shrink-0 overflow-hidden">
-                                      <img
-                                        src={val}
-                                        alt={label}
-                                        referrerPolicy="no-referrer"
-                                        className="max-h-full max-w-full object-contain"
-                                      />
-                                    </div>
-                                  )}
-                                </div>
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </motion.div>
+              <CmsStudio
+                selectedPage={selectedPage}
+                onSelectPage={setSelectedPage}
+                userEmail={user.email || 'infotechprosn@gmail.com'}
+                isDark={isDark}
+                t={t}
+              />
             )}
           </AnimatePresence>
         </main>

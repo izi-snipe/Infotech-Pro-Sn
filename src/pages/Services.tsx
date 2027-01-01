@@ -17,6 +17,7 @@ import { Link } from 'react-router-dom';
 import FAQ from '../components/FAQ';
 import QuoteSimulator from '../components/QuoteSimulator';
 import { usePageContent } from '../hooks/usePageContent';
+import { CMS_MODULES } from '../lib/cmsConfig';
 import ParallaxCarouselStage, { CarouselSlideMode } from '../components/ParallaxCarouselStage';
 import PageBackdrop from '../components/PageBackdrop';
 import Tilt3DCard from '../components/Tilt3DCard';
@@ -24,24 +25,6 @@ import datacenterImg from '../assets/images/it_network_datacenter_1794800663860.
 import starlinkVillaImg from '../assets/images/starlink_coastal_villa_1794800663084.jpg';
 import teamStudioImg from '../assets/images/engineering_team_studio_1794800667828.jpg';
 import broadcastImg from '../assets/images/broadcast_studio_conference_1794799351862.jpg';
-
-const DEFAULT_CONTENT = {
-  badge: 'Prestations',
-  title: 'Des prestations complètes',
-  subtitle:
-    "Découvrez nos solutions technologiques de pointe et notre offre complète d'assistance pour vous accompagner au quotidien.",
-  box1Title: 'Logiciels de Gestion',
-  box1Desc:
-    'Solutions complètes pour les hôtels, restaurants, quincailleries et commerces.',
-  box2Title: 'Installation Starlink',
-  box2Desc:
-    'Connexion internet haut débit par satellite pour les zones reculées.',
-  box3Title: 'Vidéosurveillance (CCTV)',
-  box3Desc: 'Systèmes de sécurité intelligents avec accès distant sécurisé.',
-  box4Title: 'Développement Web',
-  box4Desc:
-    "Création d'applications sur mesure et sites vitrines optimisés SEO.",
-};
 
 const detailedServices = [
   {
@@ -107,7 +90,7 @@ const detailedServices = [
 ];
 
 export default function Services() {
-  const content = usePageContent('services', DEFAULT_CONTENT);
+  const content = usePageContent('services', CMS_MODULES.services.defaultContent);
   const [sceneMode, setSceneMode] = useState<CarouselSlideMode>('primary');
 
   const pillarServices = [
@@ -335,13 +318,13 @@ export default function Services() {
           <div className="text-center mb-14">
             <div className="inline-flex items-center gap-2.5 text-sky-400 font-semibold text-xs uppercase tracking-[0.18em] mb-4">
               <span className="w-6 h-[2px] bg-sky-400" />
-              <span>FAQ</span>
+              <span>{content.faqBadge}</span>
             </div>
             <h2
               className="text-3xl md:text-4xl font-bold text-white tracking-tight"
               style={{ textWrap: 'balance' }}
             >
-              Foire aux questions
+              {content.faqTitle}
             </h2>
           </div>
 

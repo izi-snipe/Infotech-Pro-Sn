@@ -1,6 +1,9 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { useLocation } from 'react-router-dom';
 import SEO from './SEO';
+import { CMS_MODULES, CMS_ROUTE_TO_SLUG, resolveCmsImage } from '../lib/cmsConfig';
+import { usePageContent, usePageSeo } from '../hooks/usePageContent';
+import starlinkVillaImg from '../assets/images/starlink_coastal_villa_1794800663084.jpg';
 
 export const routeSeoConfig: Record<string, { title: string, description: string, keywords?: string, schema?: string }> = {
   '/': {
@@ -149,6 +152,11 @@ export const routeSeoConfig: Record<string, { title: string, description: string
       }
     })
   },
+  '/suivi': {
+    title: "Suivi de devis - Espace Client Infotech Pro Sn",
+    description: "Consultez l'avancement de votre demande de devis Starlink, CCTV, réseau ou développement web avec votre code de suivi ou votre compte Google.",
+    keywords: "suivi devis, espace client, Infotech Pro Sn, Saly, Mbour, Sénégal"
+  },
   '/admin': {
     title: "Tableau de bord Admin",
     description: "Gestion CMS et contacts."
@@ -157,19 +165,82 @@ export const routeSeoConfig: Record<string, { title: string, description: string
 
 export default function DynamicSEO() {
   const { pathname } = useLocation();
-  const config = routeSeoConfig[pathname] || {
-    title: "Infotech Pro Sn - Expertise Informatique",
-    description: "Expert informatique à Saly Portudal : Starlink, Videsurveillance, Développement Web et Réseau."
-  };
+  const slug = CMS_ROUTE_TO_SLUG[pathname];
+  const cmsSeo = usePageSeo(slug);
+  const globalSeo = usePageContent('seo_global', CMS_MODULES.seo_global.defaultContent);
+
+  const staticConfig = routeSeoConfig[pathname];
+  const baseUrl = (globalSeo.baseUrl || 'https://infotechpro.sn').replace(/\/+$/, '');
+  const siteName = globalSeo.siteName || 'Infotech Pro Sn';
+
+  const resolvedTitle =
+    cmsSeo?.title || staticConfig?.title || globalSeo.defaultTitle;
+  const resolvedDescription =
+    cmsSeo?.description || staticConfig?.description || globalSeo.defaultDescription;
+  const resolvedKeywords = cmsSeo?.keywords ?? staticConfig?.keywords;
+
+  const rawOgImage = resolveCmsImage(
+    cmsSeo?.ogImage || globalSeo.defaultOgImage,
+    starlinkVillaImg
+  );
+  const resolvedImage = rawOgImage.startsWith('/')
+    ? `${baseUrl}${rawOgImage}`
+    : rawOgImage;
+
+  const resolvedSchema = useMemo(() => {
+    if (pathname === '/admin') return undefined;
+    if (staticConfig?.schema) {
+      try {
+        const parsed = JSON.parse(staticConfig.schema) as Record<string, unknown>;
+        if (pathname === '/') {
+          parsed.name = siteName;
+          parsed.url = baseUrl;
+          parsed['@id'] = baseUrl;
+          parsed.telephone = globalSeo.businessPhone;
+          parsed.email = globalSeo.businessEmail;
+          parsed.description = resolvedDescription;
+          parsed.address = {
+            '@type': 'PostalAddress',
+            streetAddress: 'Quartier Saly',
+            addressLocality: globalSeo.city,
+            addressRegion: globalSeo.region,
+            addressCountry: 'SN',
+          };
+        }
+        return JSON.stringify(parsed);
+      } catch {
+        return staticConfig.schema;
+      }
+    }
+    return JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'LocalBusiness',
+      name: siteName,
+      url: baseUrl,
+      telephone: globalSeo.businessPhone,
+      email: globalSeo.businessEmail,
+      address: {
+        '@type': 'PostalAddress',
+        addressLocality: globalSeo.city,
+        addressRegion: globalSeo.region,
+        addressCountry: 'SN',
+      },
+      description: resolvedDescription,
+    });
+  }, [pathname, staticConfig, siteName, baseUrl, globalSeo, resolvedDescription]);
+
+  const canonical = `${baseUrl}${pathname}`;
 
   return (
-    <SEO 
-      title={config.title}
-      description={config.description}
-      keywords={config.keywords}
-      schema={config.schema}
-      url={`https://infotechpro.sn${pathname}`}
-      canonicalUrl={`https://infotechpro.sn${pathname}`}
+    <SEO
+      title={resolvedTitle}
+      description={resolvedDescription}
+      keywords={resolvedKeywords}
+      name={siteName}
+      image={resolvedImage}
+      schema={resolvedSchema}
+      url={canonical}
+      canonicalUrl={canonical}
     />
   );
 }

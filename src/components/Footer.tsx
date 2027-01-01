@@ -14,15 +14,24 @@ import {
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import toast from 'react-hot-toast';
 import { db } from '../lib/firebase';
-import { notifyOwnerByEmail } from '../lib/apiUtils';
+import { dispatchOwnerEmailAlert, escapeHtml } from '../lib/apiUtils';
+import { CMS_MODULES, resolveCmsImage, splitSafeMultiline } from '../lib/cmsConfig';
+import { usePageContent } from '../hooks/usePageContent';
+import { useI18n } from '../lib/i18n';
 import Logo from './Logo';
 import oceanicGlassBackdrop from '../assets/images/oceanic_glass_backdrop_1796490682538.jpg';
 
 export default function Footer() {
+  const content = usePageContent('footer', CMS_MODULES.footer.defaultContent);
+  const { t } = useI18n();
   const [email, setEmail] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [subscribed, setSubscribed] = useState(false);
   const [isOceanGlass, setIsOceanGlass] = useState(false);
+
+  const headlineLines = splitSafeMultiline(content.headline);
+  const telHref = `tel:${content.phoneDisplay.replace(/\s+/g, '')}`;
+  const backdropSrc = resolveCmsImage(content.backdropImage, oceanicGlassBackdrop);
 
   const handleSubscribe = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -34,19 +43,35 @@ export default function Footer() {
 
     setSubmitting(true);
     try {
+      const subscriberName = trimmed.split('@')[0].slice(0, 80) || 'Abonné Infolettre';
+      const subscriberEmail = trimmed.slice(0, 180);
+
       await addDoc(collection(db, 'messages'), {
-        name: trimmed.split('@')[0].slice(0, 80) || 'Abonné Infolettre',
-        email: trimmed.slice(0, 180),
+        name: subscriberName,
+        email: subscriberEmail,
         subject: 'Inscription conseils IT & actualités',
         message:
           "Demande d'inscription aux actualités réseau, Starlink et sécurité Infotech Pro Sn depuis le pied de page.",
         createdAt: serverTimestamp(),
         status: 'new',
       });
-      void notifyOwnerByEmail({
+
+      try {
+        await addDoc(collection(db, 'mail'), {
+          to: 'infotechprosn@gmail.com',
+          message: {
+            subject: `Nouvelle inscription actualités : ${subscriberEmail}`,
+            html: `<p>Nouvelle inscription aux actualités depuis le pied de page par <b>${escapeHtml(subscriberName)}</b> (${escapeHtml(subscriberEmail)}).</p>`,
+          },
+        });
+      } catch (err) {
+        console.error('Error saving mail backup:', err);
+      }
+
+      await dispatchOwnerEmailAlert({
         kind: 'newsletter',
-        name: trimmed.split('@')[0].slice(0, 80) || 'Abonné',
-        email: trimmed.slice(0, 180),
+        name: subscriberName,
+        email: subscriberEmail,
         subject: 'Inscription conseils IT & actualités',
         content:
           "Nouvelle inscription depuis le formulaire du pied de page pour recevoir vos conseils IT et actualités.",
@@ -72,7 +97,7 @@ export default function Footer() {
       {/* Subtle refractive backdrop behind the frosted glass footer panels */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
         <img
-          src={oceanicGlassBackdrop}
+          src={backdropSrc}
           alt=""
           aria-hidden="true"
           referrerPolicy="no-referrer"
@@ -119,14 +144,17 @@ export default function Footer() {
                 svgClassName="w-9 h-9"
               />
               <span className="text-base font-bold tracking-tight text-white">
-                Infotech Pro Sn
+                {content.brandName}
               </span>
             </Link>
 
             <h2 className="text-2xl sm:text-[1.9rem] font-extrabold text-white tracking-tight leading-[1.16] mb-6 max-w-sm">
-              Votre infrastructure IT,
-              <br />
-              fiable chaque jour.
+              {headlineLines.map((line, i) => (
+                <React.Fragment key={i}>
+                  {line}
+                  {i < headlineLines.length - 1 && <br />}
+                </React.Fragment>
+              ))}
             </h2>
 
             <form
@@ -148,7 +176,7 @@ export default function Footer() {
                   setEmail(e.target.value);
                   if (subscribed) setSubscribed(false);
                 }}
-                placeholder="vous@entreprise.sn"
+                placeholder={content.emailPlaceholder}
                 className="flex-1 min-w-0 bg-transparent px-4 py-2 text-sm text-white placeholder:text-slate-300/70 focus:outline-none"
               />
               <button
@@ -159,21 +187,21 @@ export default function Footer() {
                 {submitting ? (
                   <>
                     <Loader2 size={13} className="animate-spin" />
-                    <span>Envoi...</span>
+                    <span>{t('footer.subscribing')}</span>
                   </>
                 ) : subscribed ? (
                   <>
                     <Check size={13} className="text-emerald-400" />
-                    <span>Inscrit</span>
+                    <span>OK</span>
                   </>
                 ) : (
-                  <span>S&apos;inscrire</span>
+                  <span>{t('footer.subscribe')}</span>
                 )}
               </button>
             </form>
 
             <p className="text-[11px] text-slate-300/70 mt-3 leading-relaxed">
-              Conseils réseau Starlink, vidéosurveillance &amp; cloud · Sans spam.
+              {content.newsletterNote}
             </p>
           </div>
 
@@ -301,13 +329,18 @@ export default function Footer() {
                   </p>
                   <ul className="space-y-2.5 text-xs font-medium text-slate-200/90">
                     <li>
+                      <Link to="/suivi" className="hover:text-sky-300 transition-colors font-semibold text-sky-200">
+                        {t('footer.trackLink')}
+                      </Link>
+                    </li>
+                    <li>
                       <Link to="/admin" className="hover:text-sky-300 transition-colors">
-                        Administration
+                        {t('footer.adminLink')}
                       </Link>
                     </li>
                     <li>
                       <a
-                        href="https://wa.me/221766952767"
+                        href={content.whatsappUrl}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="hover:text-emerald-300 transition-colors"
@@ -317,15 +350,15 @@ export default function Footer() {
                     </li>
                     <li>
                       <a
-                        href="tel:+221766952767"
+                        href={telHref}
                         className="hover:text-sky-300 transition-colors tabular-nums"
                       >
-                        +221 76 695 27 67
+                        {content.phoneDisplay}
                       </a>
                     </li>
                     <li>
                       <a
-                        href="mailto:infotechprosn@gmail.com"
+                        href={`mailto:${content.emailDisplay}`}
                         className="hover:text-sky-300 transition-colors"
                       >
                         Assistance E-mail
@@ -342,19 +375,19 @@ export default function Footer() {
         <div className="mt-10 pt-6 border-t border-white/12 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex flex-wrap items-center justify-center sm:justify-start gap-3 text-xs text-slate-300/80">
             <span className="font-semibold text-white">
-              &copy; {new Date().getFullYear()} Infotech Pro Sn
+              &copy; {new Date().getFullYear()} {content.brandName}
             </span>
             <span className="text-white/25" aria-hidden="true">
               ·
             </span>
-            <span>Petite Côte &amp; Dakar, Sénégal</span>
+            <span>{content.locationLabel}</span>
           </div>
 
           <div className="flex items-center gap-3">
             {/* Compact Frosted Glass Social & Contact Pill */}
             <div className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-white/[0.08] backdrop-blur-xl border border-white/15 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]">
               <a
-                href="https://facebook.com"
+                href={content.facebookUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Facebook"
@@ -363,7 +396,7 @@ export default function Footer() {
                 <Facebook size={14} />
               </a>
               <a
-                href="https://linkedin.com"
+                href={content.linkedinUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="LinkedIn"
@@ -372,7 +405,7 @@ export default function Footer() {
                 <Linkedin size={14} />
               </a>
               <a
-                href="https://instagram.com"
+                href={content.instagramUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Instagram"
@@ -381,15 +414,15 @@ export default function Footer() {
                 <Instagram size={14} />
               </a>
               <a
-                href="mailto:infotechprosn@gmail.com"
+                href={`mailto:${content.emailDisplay}`}
                 aria-label="Envoyer un e-mail"
                 className="w-7 h-7 rounded-full flex items-center justify-center text-slate-300 hover:text-white hover:bg-white/12 transition-colors"
               >
                 <Mail size={14} />
               </a>
               <a
-                href="tel:+221766952767"
-                aria-label="Appeler Infotech Pro Sn"
+                href={telHref}
+                aria-label={`Appeler ${content.brandName}`}
                 className="w-7 h-7 rounded-full flex items-center justify-center text-slate-300 hover:text-white hover:bg-white/12 transition-colors"
               >
                 <Phone size={14} />

@@ -1,4 +1,5 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Mail,
@@ -6,36 +7,106 @@ import {
   MapPin,
   Send,
   CheckCircle,
+  Copy,
   FileText,
   MessageSquare,
   Paperclip,
   ChevronDown,
+  X,
+  ArrowRight,
 } from 'lucide-react';
 import { db } from '../lib/firebase';
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, addDoc, doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import toast from 'react-hot-toast';
 import PageBackdrop from '../components/PageBackdrop';
 import ParallaxCarouselStage from '../components/ParallaxCarouselStage';
-import { notifyOwnerByEmail } from '../lib/apiUtils';
+import {
+  dispatchOwnerEmailAlert,
+  EmailAttachmentPayload,
+  escapeHtml,
+  fileToAttachmentPayload,
+  generateTrackingCode,
+} from '../lib/apiUtils';
+import { CMS_MODULES } from '../lib/cmsConfig';
+import { usePageContent } from '../hooks/usePageContent';
+import { useI18n } from '../lib/i18n';
 
 const MotionDiv = motion.div;
 
 export default function Contact() {
-  const [activeTab, setActiveTab] = useState<'contact' | 'devis'>('contact');
+  const content = usePageContent('contact', CMS_MODULES.contact.defaultContent);
+  const { lang, t } = useI18n();
+  const telHref = `tel:${content.phoneDisplay.replace(/\s+/g, '')}`;
+  const cleanWhatsapp = (content.whatsappNumber || '221766952767').replace(/[^\d]/g, '') || '221766952767';
+  const [searchParams] = useSearchParams();
+  const [activeTab, setActiveTab] = useState<'contact' | 'devis'>(
+    searchParams.get('tab') === 'devis' ? 'devis' : 'contact'
+  );
+  const [devisService, setDevisService] = useState(searchParams.get('service') || '');
+  const [devisBudget, setDevisBudget] = useState(searchParams.get('budget') || 'Non défini');
+  const [devisDetails, setDevisDetails] = useState(searchParams.get('details') || '');
+
+  useEffect(() => {
+    const tabParam = searchParams.get('tab');
+    const serviceParam = searchParams.get('service');
+    const budgetParam = searchParams.get('budget');
+    const detailsParam = searchParams.get('details');
+
+    if (tabParam === 'devis') setActiveTab('devis');
+    if (serviceParam) setDevisService(serviceParam);
+    if (budgetParam) setDevisBudget(budgetParam);
+    if (detailsParam) setDevisDetails(detailsParam);
+  }, [searchParams]);
   const [status, setStatus] = useState<'idle' | 'sending' | 'success' | 'error'>('idle');
   const [statusMessage, setStatusMessage] = useState(
     'Nous vous répondrons dans les plus brefs délais.'
   );
-  const [fileName, setFileName] = useState<string | null>(null);
+  const [attachment, setAttachment] = useState<EmailAttachmentPayload | null>(null);
+  const [attachmentSize, setAttachmentSize] = useState<number>(0);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [createdTrackingCode, setCreatedTrackingCode] = useState<string | null>(null);
+  const [copiedCode, setCopiedCode] = useState(false);
 
   const formRef = useRef<HTMLFormElement>(null);
   const devisFormRef = useRef<HTMLFormElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files.length > 0) {
-      setFileName(e.target.files[0].name);
-    } else {
-      setFileName(null);
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    setFileError(null);
+    const file = e.target.files?.[0];
+    if (!file) {
+      setAttachment(null);
+      setAttachmentSize(0);
+      return;
+    }
+    const result = await fileToAttachmentPayload(file);
+    if (result.error || !result.payload) {
+      setFileError(result.error || t('contact.attachmentInvalidType'));
+      setAttachment(null);
+      setAttachmentSize(0);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+    setAttachment(result.payload);
+    setAttachmentSize(file.size);
+  };
+
+  const handleRemoveFile = () => {
+    setAttachment(null);
+    setAttachmentSize(0);
+    setFileError(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const handleCopyCode = async () => {
+    if (!createdTrackingCode) return;
+    try {
+      await navigator.clipboard.writeText(createdTrackingCode);
+      setCopiedCode(true);
+      toast.success(t('contact.trackingCopied'));
+      setTimeout(() => setCopiedCode(false), 2000);
+    } catch {
+      toast.error(createdTrackingCode);
     }
   };
 
@@ -47,6 +118,7 @@ export default function Contact() {
       const formData = new FormData(e.currentTarget as HTMLFormElement);
 
       const collectionName = activeTab === 'contact' ? 'messages' : 'quotes';
+      const trackingCode = activeTab === 'devis' ? generateTrackingCode() : undefined;
       let payload: Record<string, unknown> = {
         createdAt: serverTimestamp(),
         status: 'new',
@@ -68,88 +140,132 @@ export default function Contact() {
           serviceType: (formData.get('service_type') as string) || '',
           budgetRange: (formData.get('budget_range') as string) || 'Non défini',
           details: (formData.get('project_details') as string) || '',
+          ...(trackingCode ? { trackingCode } : {}),
+          ...(attachment ? { attachmentName: attachment.filename } : {}),
         };
       }
 
+      let savedDocId = '';
       try {
-        await addDoc(collection(db, collectionName), payload);
+        const docRef = await addDoc(collection(db, collectionName), payload);
+        savedDocId = docRef.id;
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : String(err);
         throw new Error(`Erreur lors de la sauvegarde: ${msg}`);
       }
 
+      // Create non-PII public tracking record for /suivi self-service portal
+      if (activeTab === 'devis' && trackingCode) {
+        try {
+          const rawName = String(payload.name || '').trim();
+          const firstName = rawName.split(/\s+/)[0]?.slice(0, 80) || 'Client';
+          await setDoc(doc(db, 'quote_tracking', trackingCode), {
+            trackingCode,
+            quoteId: savedDocId,
+            clientFirstName: firstName,
+            serviceType: String(payload.serviceType || '').slice(0, 120),
+            budgetRange: String(payload.budgetRange || 'Non défini').slice(0, 80),
+            status: 'new',
+            publicNote: '',
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        } catch (trackErr) {
+          console.error('Error creating quote_tracking record:', trackErr);
+        }
+      }
+
       try {
+        const safeName = escapeHtml(String(payload.name || ''));
+        const safeEmail = escapeHtml(String(payload.email || ''));
+        const safeSubject = escapeHtml(String(payload.subject || ''));
+        const safeMessage = escapeHtml(String(payload.message || ''));
+        const safeService = escapeHtml(String(payload.serviceType || ''));
+        const safeBudget = escapeHtml(String(payload.budgetRange || ''));
+        const safeDetails = escapeHtml(String(payload.details || ''));
+        const safeCode = trackingCode ? escapeHtml(trackingCode) : '';
+        const safeAttachment = attachment ? escapeHtml(attachment.filename) : '';
+
         await addDoc(collection(db, 'mail'), {
           to: 'infotechprosn@gmail.com',
           message: {
             subject:
               activeTab === 'contact'
-                ? `Nouveau message de ${payload.name}`
-                : `Nouvelle demande de devis de ${payload.name}`,
+                ? `Nouveau message de ${String(payload.name || '').slice(0, 120)}`
+                : `Nouvelle demande de devis [${trackingCode || ''}] de ${String(payload.name || '').slice(0, 120)}`,
             html:
               activeTab === 'contact'
-                ? `<p>Nouveau message de <b>${payload.name}</b> (${payload.email})</p><p>Sujet: ${payload.subject}</p><p>Message: ${payload.message}</p>`
-                : `<p>Nouvelle demande de devis de <b>${payload.name}</b> (${payload.email})</p><p>Service: ${payload.serviceType}</p><p>Budget: ${payload.budgetRange}</p><p>Détails: ${payload.details}</p>`,
+                ? `<p>Nouveau message de <b>${safeName}</b> (${safeEmail})</p><p>Sujet: ${safeSubject}</p><p>Message: ${safeMessage}</p>`
+                : `<p>Nouvelle demande de devis de <b>${safeName}</b> (${safeEmail})</p><p>Code suivi: <b>${safeCode}</b></p><p>Service: ${safeService}</p><p>Budget: ${safeBudget}</p>${safeAttachment ? `<p>Pièce jointe: ${safeAttachment}</p>` : ''}<p>Détails: ${safeDetails}</p>`,
           },
         });
       } catch (err) {
         console.error('Error saving mail', err);
       }
 
-      // Envoi prioritaire côté serveur (SMTP / Gmail)
-      const serverMail = await notifyOwnerByEmail({
+      const alertResult = await dispatchOwnerEmailAlert({
         kind: activeTab === 'contact' ? 'message' : 'quote',
         name: String(payload.name || ''),
         email: String(payload.email || ''),
         subject: activeTab === 'contact' ? String(payload.subject || '') : undefined,
         serviceType: activeTab === 'devis' ? String(payload.serviceType || '') : undefined,
         budgetRange: activeTab === 'devis' ? String(payload.budgetRange || '') : undefined,
+        trackingCode,
+        attachment: activeTab === 'devis' ? attachment || undefined : undefined,
         content: String(
           activeTab === 'contact' ? payload.message || '' : payload.details || ''
         ),
       });
 
-      if (!serverMail.delivered) {
-        try {
-          await fetch('https://formsubmit.co/ajax/infotechprosn@gmail.com', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              Accept: 'application/json',
-            },
-            body: JSON.stringify({
-              _subject:
-                activeTab === 'contact'
-                  ? `Nouvelle notification INFOTECH PRO SN : Message de ${payload.name}`
-                  : `Nouvelle notification INFOTECH PRO SN : Devis de ${payload.name}`,
-              Nom: payload.name,
-              Email: payload.email,
-              Sujet: payload.subject || 'Demande de devis',
-              Service: payload.serviceType || 'Non spécifié',
-              Budget: payload.budgetRange || 'Non spécifié',
-              Message: payload.message || payload.details || '',
-              _template: 'box',
-            }),
-          });
-        } catch (err) {
-          console.error('Erreur avec FormSubmit:', err);
-        }
-      }
+      const hadAttachment = activeTab === 'devis' && Boolean(attachment);
+      const attachmentMissingOnRelay = hadAttachment && !alertResult.attachmentDelivered;
 
       setStatus('success');
-      setStatusMessage('Merci ! Votre demande a bien été transmise.');
-      toast.success('Merci ! Votre demande a bien été reçue.');
+      if (trackingCode) {
+        setCreatedTrackingCode(trackingCode);
+      }
+
+      setStatusMessage(
+        attachmentMissingOnRelay
+          ? t('contact.attachmentFallbackNote')
+          : alertResult.delivered
+            ? lang === 'en'
+              ? 'Thank you! Your request has been saved and our team received an email alert.'
+              : 'Merci ! Votre demande a bien été enregistrée et notre équipe a reçu une alerte e-mail.'
+            : lang === 'en'
+              ? 'Thank you! Your request has been saved in our tracking system.'
+              : 'Merci ! Votre demande a bien été transmise dans notre espace de suivi.'
+      );
+
+      toast.success(
+        attachmentMissingOnRelay
+          ? lang === 'en'
+            ? 'Request sent (attachment relay unavailable — see note).'
+            : 'Demande envoyée (pièce jointe non relayée par le secours).'
+          : alertResult.delivered
+            ? lang === 'en'
+              ? 'Request saved and email alert sent!'
+              : 'Demande enregistrée et alerte e-mail envoyée !'
+            : lang === 'en'
+              ? 'Thank you! Your request has been received.'
+              : 'Merci ! Votre demande a bien été reçue.'
+      );
 
       if (activeTab === 'contact' && formRef.current) formRef.current.reset();
       if (activeTab === 'devis' && devisFormRef.current) {
         devisFormRef.current.reset();
-        setFileName(null);
+        setDevisService('');
+        setDevisBudget('Non défini');
+        setDevisDetails('');
+        handleRemoveFile();
       }
 
-      setTimeout(() => {
-        setStatus('idle');
-        setStatusMessage('Nous vous répondrons dans les plus brefs délais.');
-      }, 5000);
+      if (!trackingCode) {
+        setTimeout(() => {
+          setStatus('idle');
+          setStatusMessage('Nous vous répondrons dans les plus brefs délais.');
+        }, 5000);
+      }
     } catch (error) {
       console.error(error);
       setStatus('error');
@@ -169,16 +285,16 @@ export default function Contact() {
           <div className="lg:col-span-5 text-left">
             <div className="inline-flex items-center gap-2.5 text-sky-300 font-semibold text-xs uppercase tracking-[0.18em] mb-4">
               <span className="w-7 h-[2px] bg-gradient-to-r from-sky-400 to-teal-400" />
-              <span>Contact &amp; Devis</span>
+              <span>{content.badge}</span>
             </div>
             <h1
               className="text-4xl sm:text-5xl lg:text-[3.4rem] font-extrabold text-white tracking-tight leading-[1.08] mb-5"
               style={{ textWrap: 'balance' }}
             >
-              Parlons de votre projet
+              {content.title}
             </h1>
             <p className="text-base md:text-lg text-slate-200/85 leading-relaxed">
-              Basée à <strong className="text-white">Mbour et Saly</strong> sur la Petite Côte du Sénégal, notre équipe intervient rapidement pour vos besoins en informatique, réseau, vidéosurveillance et développement web.
+              {content.subtitle}
             </p>
           </div>
 
@@ -211,24 +327,24 @@ export default function Contact() {
                       Téléphone &amp; WhatsApp
                     </p>
                     <a
-                      href="tel:+221766952767"
+                      href={telHref}
                       className="font-bold text-white hover:text-sky-200 transition-colors text-lg tabular-nums"
                     >
-                      +221 76 695 27 67
+                      {content.phoneDisplay}
                     </a>
                   </div>
                 </div>
 
                 <div className="flex gap-3 pt-1">
                   <a
-                    href="tel:+221766952767"
+                    href={telHref}
                     className="flex-1 flex items-center justify-center gap-2 py-3 rounded-full bg-white/[0.08] hover:bg-white/[0.16] border border-white/22 shadow-[inset_0_1px_0_rgba(255,255,255,0.28)] text-white font-semibold text-sm transition-colors"
                   >
                     <Phone size={16} />
                     <span>Appeler</span>
                   </a>
                   <a
-                    href="https://wa.me/221766952767?text=Bonjour%20Infotech%20Pro%20Sn%2C%20j'ai%20besoin%20d'une%20assistance."
+                    href={`https://wa.me/${cleanWhatsapp}?text=Bonjour%20Infotech%20Pro%20Sn%2C%20j'ai%20besoin%20d'une%20assistance.`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex-1 flex items-center justify-center gap-2 py-3 rounded-full bg-gradient-to-b from-[#34e378] to-[#22c55e] hover:to-[#28d86b] text-slate-950 font-bold text-sm shadow-[0_10px_24px_-6px_rgba(37,211,102,0.4),inset_0_1px_0_rgba(255,255,255,0.5)] transition-transform hover:-translate-y-0.5"
@@ -249,10 +365,10 @@ export default function Contact() {
                       Email professionnel
                     </p>
                     <a
-                      href="mailto:infotechprosn@gmail.com"
+                      href={`mailto:${content.emailDisplay}`}
                       className="font-semibold text-white hover:text-sky-200 transition-colors break-all"
                     >
-                      infotechprosn@gmail.com
+                      {content.emailDisplay}
                     </a>
                   </div>
                 </div>
@@ -266,7 +382,7 @@ export default function Contact() {
                       Localisation
                     </p>
                     <address className="font-semibold text-white not-italic">
-                      Mbour / Saly, Sénégal
+                      {content.addressDisplay}
                     </address>
                   </div>
                 </div>
@@ -276,10 +392,10 @@ export default function Contact() {
             <div className="rounded-[2rem] spatial-glass-subtle border border-white/18 p-7 sm:p-8 relative overflow-hidden">
               <div className="relative z-10">
                 <h3 className="font-bold text-white text-lg mb-3">
-                  Intervention sur site
+                  {content.interventionTitle}
                 </h3>
                 <p className="text-sm text-slate-200/85 leading-relaxed">
-                  Nous couvrons <strong className="text-white">Saly, Mbour, Ngaparou, Somone</strong> et toute la Petite Côte. Possibilité de déplacement sur Dakar pour les projets d&apos;envergure ou d&apos;urgence.
+                  {content.interventionDesc}
                 </p>
               </div>
             </div>
@@ -304,11 +420,14 @@ export default function Contact() {
                   }`}
                 >
                   <MessageSquare size={16} />
-                  <span>Message Rapide</span>
+                  <span>{t('contact.tabMessage')}</span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => setActiveTab('devis')}
+                  onClick={() => {
+                    setActiveTab('devis');
+                    setCreatedTrackingCode(null);
+                  }}
                   className={`flex-1 py-2.5 px-4 text-sm font-semibold rounded-full transition-all flex items-center justify-center gap-2 cursor-pointer ${
                     activeTab === 'devis'
                       ? 'bg-gradient-to-b from-white via-[#f7f7f9] to-[#ebe5dd] text-slate-950 shadow-[0_6px_18px_rgba(255,248,238,0.28)]'
@@ -316,7 +435,7 @@ export default function Contact() {
                   }`}
                 >
                   <FileText size={16} />
-                  <span>Demande de Devis</span>
+                  <span>{t('contact.tabQuote')}</span>
                 </button>
               </div>
 
@@ -464,6 +583,8 @@ export default function Contact() {
                             <select
                               name="service_type"
                               required
+                              value={devisService}
+                              onChange={(e) => setDevisService(e.target.value)}
                               className="w-full pl-4 pr-11 py-3 bg-[#0c1a32] border border-white/18 rounded-xl text-white focus:ring-2 focus:ring-sky-400/60 focus:border-sky-300/60 outline-none transition-all appearance-none cursor-pointer"
                             >
                               <option value="">Sélectionnez un service...</option>
@@ -489,6 +610,8 @@ export default function Contact() {
                           <div className="relative">
                             <select
                               name="budget_range"
+                              value={devisBudget}
+                              onChange={(e) => setDevisBudget(e.target.value)}
                               className="w-full pl-4 pr-11 py-3 bg-[#0c1a32] border border-white/18 rounded-xl text-white focus:ring-2 focus:ring-sky-400/60 focus:border-sky-300/60 outline-none transition-all appearance-none cursor-pointer"
                             >
                               <option value="Non défini">À définir après analyse</option>
@@ -513,6 +636,8 @@ export default function Contact() {
                           name="project_details"
                           required
                           rows={5}
+                          value={devisDetails}
+                          onChange={(e) => setDevisDetails(e.target.value)}
                           placeholder="Décrivez vos besoins spécifiques, les délais souhaités, les contraintes..."
                           className="w-full px-4 py-3 bg-white/[0.07] border border-white/18 rounded-xl text-white placeholder:text-slate-400 focus:ring-2 focus:ring-sky-400/60 focus:border-sky-300/60 outline-none transition-all resize-none"
                         />
@@ -520,36 +645,108 @@ export default function Contact() {
 
                       <div className="space-y-2">
                         <label className="text-xs uppercase tracking-wider font-semibold text-slate-200 ml-1">
-                          Document ou Cahier des charges (Optionnel)
+                          {t('contact.attachmentLabel')}
                         </label>
-                        <label className="flex flex-col items-center justify-center w-full h-28 border border-dashed border-white/25 rounded-2xl cursor-pointer bg-white/[0.04] hover:bg-white/[0.08] transition-colors">
-                          <div className="flex flex-col items-center justify-center py-4">
+                        <label className="flex flex-col items-center justify-center w-full min-h-[7rem] px-4 border border-dashed border-white/25 rounded-2xl cursor-pointer bg-white/[0.04] hover:bg-white/[0.08] transition-colors">
+                          <div className="flex flex-col items-center justify-center py-4 text-center">
                             <Paperclip className="w-6 h-6 mb-2 text-sky-300" />
-                            <p className="mb-1 text-sm text-slate-200">
-                              {fileName ? (
-                                <span className="font-bold text-white">{fileName}</span>
-                              ) : (
-                                <>
+                            {attachment ? (
+                              <div className="flex items-center gap-2 flex-wrap justify-center">
+                                <span className="font-bold text-sm text-white break-all">
+                                  {attachment.filename}
+                                </span>
+                                <span className="text-xs text-slate-400 tabular-nums">
+                                  ({Math.max(1, Math.round(attachmentSize / 1024))} Ko)
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    handleRemoveFile();
+                                  }}
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-500/20 border border-rose-400/30 text-rose-200 text-xs font-semibold hover:bg-rose-500/30 cursor-pointer"
+                                >
+                                  <X size={12} />
+                                  <span>{t('contact.attachmentRemove')}</span>
+                                </button>
+                              </div>
+                            ) : (
+                              <>
+                                <p className="mb-1 text-sm text-slate-200">
                                   <span className="font-semibold text-sky-300">
-                                    Cliquez pour importer
-                                  </span>{' '}
-                                  ou glissez-déposez
-                                </>
-                              )}
-                            </p>
-                            <p className="text-xs text-slate-400">
-                              PDF, DOCX, ou Images (Max. 10MB)
-                            </p>
+                                    {t('contact.attachmentBtn')}
+                                  </span>
+                                </p>
+                                <p className="text-xs text-slate-400">
+                                  PDF, DOC, DOCX, JPG, PNG, WEBP (max. 7 Mo)
+                                </p>
+                              </>
+                            )}
                           </div>
                           <input
+                            ref={fileInputRef}
                             type="file"
                             name="attachment"
                             className="hidden"
                             onChange={handleFileChange}
-                            accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+                            accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp"
                           />
                         </label>
+                        {fileError && (
+                          <p className="text-xs text-rose-300 ml-1">{fileError}</p>
+                        )}
                       </div>
+
+                      {createdTrackingCode && (
+                        <div className="rounded-2xl border border-emerald-400/35 bg-emerald-500/10 p-5 space-y-3">
+                          <div className="flex items-start gap-3">
+                            <CheckCircle className="text-emerald-300 shrink-0 mt-0.5" size={20} />
+                            <div>
+                              <h4 className="text-sm font-bold text-white">
+                                {t('contact.trackingCreatedTitle')}
+                              </h4>
+                              <p className="text-xs text-slate-200/85 mt-1">
+                                {t('contact.trackingCreatedDesc')}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-between gap-2 bg-[#071122]/70 border border-white/15 rounded-xl px-4 py-3">
+                            <span className="font-mono text-base font-extrabold tracking-widest text-sky-200 tabular-nums">
+                              {createdTrackingCode}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={handleCopyCode}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/[0.1] hover:bg-white/[0.2] text-xs font-semibold text-white cursor-pointer"
+                            >
+                              <Copy size={13} />
+                              <span>{copiedCode ? t('contact.trackingCopied') : t('contact.trackingCopy')}</span>
+                            </button>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                            <Link
+                              to={`/suivi?code=${encodeURIComponent(createdTrackingCode)}`}
+                              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white text-slate-950 font-bold text-xs"
+                            >
+                              <span>{t('contact.trackingOpen')}</span>
+                              <ArrowRight size={13} />
+                            </Link>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCreatedTrackingCode(null);
+                                setStatus('idle');
+                              }}
+                              className="text-xs font-semibold text-slate-300 hover:text-white cursor-pointer px-2 py-1"
+                            >
+                              {t('contact.newRequest')}
+                            </button>
+                          </div>
+                        </div>
+                      )}
 
                       <div className="pt-2">
                         <button
@@ -570,7 +767,7 @@ export default function Contact() {
                             </>
                           ) : (
                             <>
-                              <span>Demander un devis gratuit</span>
+                              <span>{t('contact.submitQuote')}</span>
                               <FileText size={18} />
                             </>
                           )}
@@ -603,10 +800,10 @@ export default function Contact() {
             <div className="bg-[#091224]/82 backdrop-blur-xl border border-white/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.28)] p-5 rounded-2xl">
               <h3 className="font-bold text-white flex items-center gap-2 mb-1.5">
                 <MapPin className="text-sky-300" size={18} />
-                <span>Notre Zone d&apos;Intervention</span>
+                <span>{content.mapTitle}</span>
               </h3>
               <p className="text-sm text-slate-200/85 max-w-xs leading-relaxed">
-                Nous sommes principalement actifs sur <strong className="text-white">Mbour</strong> et <strong className="text-white">Saly Portudal</strong> avec des interventions rapides garanties.
+                {content.mapDesc}
               </p>
             </div>
           </div>

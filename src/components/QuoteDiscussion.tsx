@@ -3,6 +3,7 @@ import { collection, query, orderBy, onSnapshot, addDoc, serverTimestamp } from 
 import { db } from '../lib/firebase';
 import { Send, User as UserIcon } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { dispatchOwnerEmailAlert } from '../lib/apiUtils';
 
 interface QuoteDiscussionProps {
   quoteId: string;
@@ -46,16 +47,28 @@ export default function QuoteDiscussion({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newComment.trim() || isSubmitting) return;
+    const trimmed = newComment.trim();
+    if (!trimmed || isSubmitting) return;
 
     setIsSubmitting(true);
     try {
       await addDoc(collection(db, `quotes/${quoteId}/comments`), {
-        text: newComment.trim(),
+        text: trimmed,
         createdAt: serverTimestamp(),
         authorEmail: currentUserEmail,
         isAdmin: isAdmin
       });
+
+      if (!isAdmin) {
+        void dispatchOwnerEmailAlert({
+          kind: 'quote_comment',
+          name: currentUserEmail.split('@')[0] || 'Client',
+          email: currentUserEmail,
+          subject: `Nouveau commentaire sur le devis #${quoteId.slice(0, 6)}`,
+          content: trimmed,
+        });
+      }
+
       setNewComment('');
       toast.success('Message envoyé avec succès');
     } catch (error) {

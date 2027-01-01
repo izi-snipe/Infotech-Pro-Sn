@@ -17,20 +17,11 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { usePageContent } from '../hooks/usePageContent';
+import { CMS_MODULES, resolveCmsImage } from '../lib/cmsConfig';
 import ParallaxCarouselStage, { CarouselSlideMode } from '../components/ParallaxCarouselStage';
 import PageBackdrop from '../components/PageBackdrop';
 import Tilt3DCard from '../components/Tilt3DCard';
 import studioImg from '../assets/images/broadcast_studio_conference_1794799351862.jpg';
-
-const DEFAULT_CONTENT = {
-  badge: 'Entreprise & Événementiel',
-  title: 'Captation & Live Streaming',
-  subtitle:
-    "Nous proposons des solutions professionnelles sur-mesure pour la couverture de vos événements. De la captation d'image à la diffusion en direct, en passant par le montage vidéo et la visioconférence.",
-  heroTitle: 'Qualité Broadcast pour vos événements',
-  heroDesc:
-    "Faites rayonner votre entreprise à l'international grâce à une diffusion en direct stable et professionnelle sur les plateformes de votre choix.",
-};
 
 type BroadcastMode = 'camera' | 'studio' | 'stream';
 
@@ -94,8 +85,9 @@ const PIPELINE_STEPS: {
 ];
 
 export default function Streaming() {
-  const content = usePageContent('streaming', DEFAULT_CONTENT);
+  const content = usePageContent('streaming', CMS_MODULES.streaming.defaultContent);
   const [studioMode, setStudioMode] = useState<BroadcastMode>('camera');
+  const studioImgSrc = resolveCmsImage(content.studioImage, studioImg);
 
   const activePipeline =
     PIPELINE_STEPS.find((s) => s.mode === studioMode) || PIPELINE_STEPS[0];
@@ -609,7 +601,7 @@ export default function Streaming() {
 
             <div className="lg:col-span-6 relative min-h-[360px] lg:min-h-full overflow-hidden group">
               <img
-                src={studioImg}
+                src={studioImgSrc}
                 alt="Régie de diffusion broadcast et plateau conférence"
                 referrerPolicy="no-referrer"
                 className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"

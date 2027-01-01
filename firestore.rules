@@ -18,30 +18,93 @@ service cloud.firestore {
       return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
+    function isValidPageSeo(seo) {
+      return seo is map &&
+             seo.keys().hasOnly(['title', 'description', 'keywords', 'ogImage']) &&
+             (!('title' in seo) || (seo.title is string && seo.title.size() <= 160)) &&
+             (!('description' in seo) || (seo.description is string && seo.description.size() <= 320)) &&
+             (!('keywords' in seo) || (seo.keywords is string && seo.keywords.size() <= 1000)) &&
+             (!('ogImage' in seo) || (seo.ogImage is string && seo.ogImage.size() <= 500));
+    }
+
     function isValidPage(data) {
       return data.keys().hasAll(['title', 'content', 'slug', 'updatedAt']) &&
-             data.keys().size() == 4 &&
+             data.keys().hasOnly(['title', 'content', 'slug', 'updatedAt', 'seo']) &&
              data.title is string && data.title.size() > 0 && data.title.size() <= 200 &&
-             data.content is string && data.content.size() <= 100000 &&
+             data.content is string && data.content.size() <= 150000 &&
              data.slug is string && data.slug.size() > 0 && data.slug.size() <= 100 &&
+             (!('seo' in data) || isValidPageSeo(data.seo)) &&
              data.updatedAt is timestamp;
+    }
+
+    function isValidPageDraft(data) {
+      return data.keys().hasAll(['slug', 'content', 'updatedAt']) &&
+             data.keys().hasOnly(['slug', 'content', 'seo', 'authorEmail', 'updatedAt']) &&
+             data.slug is string && data.slug.size() > 0 && data.slug.size() <= 100 &&
+             data.content is string && data.content.size() <= 150000 &&
+             (!('seo' in data) || isValidPageSeo(data.seo)) &&
+             (!('authorEmail' in data) || (data.authorEmail is string && data.authorEmail.size() <= 160)) &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidPageRevision(data) {
+      return data.keys().hasAll(['slug', 'content', 'action', 'authorEmail', 'createdAt']) &&
+             data.keys().hasOnly(['slug', 'content', 'seo', 'note', 'action', 'authorEmail', 'createdAt']) &&
+             data.slug is string && data.slug.size() > 0 && data.slug.size() <= 100 &&
+             data.content is string && data.content.size() <= 150000 &&
+             (!('seo' in data) || isValidPageSeo(data.seo)) &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 240)) &&
+             data.action in ['publish', 'restore', 'snapshot'] &&
+             data.authorEmail is string && data.authorEmail.size() > 0 && data.authorEmail.size() <= 160 &&
+             data.createdAt is timestamp;
     }
 
     function isValidQuote(data) {
       return data.keys().hasAll(['name', 'email', 'serviceType', 'budgetRange', 'details', 'createdAt', 'status']) &&
+             data.keys().hasOnly([
+               'name', 'email', 'serviceType', 'budgetRange', 'details', 'createdAt', 'status',
+               'attachmentName', 'trackingCode', 'estimatedTotalFcfa',
+               'followUpDate', 'followUpNote', 'adminLastReply', 'adminLastRepliedAt'
+             ]) &&
              data.name is string && data.name.size() <= 200 &&
              data.email is string && data.email.size() <= 200 &&
              data.serviceType is string && data.serviceType.size() <= 200 &&
              data.budgetRange is string && data.budgetRange.size() <= 120 &&
              data.details is string && data.details.size() <= 5000 &&
              data.createdAt is timestamp &&
-             data.status in ['new', 'reviewed', 'contacted', 'closed'];
+             data.status in ['new', 'reviewed', 'contacted', 'closed'] &&
+             (!('attachmentName' in data) || (data.attachmentName is string && data.attachmentName.size() <= 200)) &&
+             (!('trackingCode' in data) || (data.trackingCode is string && data.trackingCode.size() >= 6 && data.trackingCode.size() <= 32 && data.trackingCode.matches('^IP-[A-Z0-9\\-]+$'))) &&
+             (!('estimatedTotalFcfa' in data) || (data.estimatedTotalFcfa is number && data.estimatedTotalFcfa >= 0 && data.estimatedTotalFcfa <= 500000000)) &&
+             (!('followUpDate' in data) || (data.followUpDate is string && (data.followUpDate.size() == 0 || data.followUpDate.matches('^\\d{4}-\\d{2}-\\d{2}$')))) &&
+             (!('followUpNote' in data) || (data.followUpNote is string && data.followUpNote.size() <= 1000)) &&
+             (!('adminLastReply' in data) || (data.adminLastReply is string && data.adminLastReply.size() <= 4000)) &&
+             (!('adminLastRepliedAt' in data) || data.adminLastRepliedAt is timestamp);
+    }
+
+    function isValidQuoteTracking(data) {
+      return data.keys().hasAll(['trackingCode', 'serviceType', 'budgetRange', 'status', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly([
+               'trackingCode', 'quoteId', 'clientFirstName', 'serviceType',
+               'budgetRange', 'status', 'publicNote', 'createdAt', 'updatedAt'
+             ]) &&
+             data.trackingCode is string && data.trackingCode.size() >= 8 && data.trackingCode.size() <= 32 &&
+             data.trackingCode.matches('^IP-[A-Z0-9\\-]+$') &&
+             (!('quoteId' in data) || (data.quoteId is string && data.quoteId.size() <= 128)) &&
+             (!('clientFirstName' in data) || (data.clientFirstName is string && data.clientFirstName.size() <= 80)) &&
+             data.serviceType is string && data.serviceType.size() <= 200 &&
+             data.budgetRange is string && data.budgetRange.size() <= 120 &&
+             data.status in ['new', 'reviewed', 'contacted', 'closed'] &&
+             (!('publicNote' in data) || (data.publicNote is string && data.publicNote.size() <= 1000)) &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
     }
 
     function isValidMessage(data) {
       return data.keys().hasAll(['name', 'email', 'subject', 'message', 'createdAt', 'status']) &&
              data.keys().hasOnly([
                'name', 'email', 'subject', 'message', 'createdAt', 'status',
+               'followUpDate', 'followUpNote', 'adminLastReply', 'adminLastRepliedAt',
                'aiReply', 'aiReplySubject', 'aiRepliedAt', 'appointmentId',
                'gmailMessageId', 'gmailThreadId', 'gmailSentAt'
              ]) &&
@@ -51,6 +114,10 @@ service cloud.firestore {
              data.message is string && data.message.size() <= 5000 &&
              data.createdAt is timestamp &&
              data.status in ['new', 'reviewed', 'contacted', 'closed'] &&
+             (!('followUpDate' in data) || (data.followUpDate is string && (data.followUpDate.size() == 0 || data.followUpDate.matches('^\\d{4}-\\d{2}-\\d{2}$')))) &&
+             (!('followUpNote' in data) || (data.followUpNote is string && data.followUpNote.size() <= 1000)) &&
+             (!('adminLastReply' in data) || (data.adminLastReply is string && data.adminLastReply.size() <= 4000)) &&
+             (!('adminLastRepliedAt' in data) || data.adminLastRepliedAt is timestamp) &&
              (!('aiReply' in data) || (data.aiReply is string && data.aiReply.size() <= 6000)) &&
              (!('aiReplySubject' in data) || (data.aiReplySubject is string && data.aiReplySubject.size() <= 300)) &&
              (!('aiRepliedAt' in data) || data.aiRepliedAt is timestamp) &&
@@ -205,15 +272,35 @@ service cloud.firestore {
 
     match /pages/{pageId} {
       allow read: if true;
-      allow create: if isAdmin() && isValidId(pageId) && isValidPage(incoming());
-      allow update: if isAdmin() && isValidId(pageId) && isValidPage(incoming());
+      allow create, update: if isAdmin() && isValidId(pageId) && isValidPage(incoming()) &&
+                            incoming().slug == pageId && incoming().updatedAt == request.time;
       allow delete: if isAdmin() && isValidId(pageId);
+
+      match /drafts/{draftId} {
+        allow read: if isAdmin();
+        allow create, update: if isAdmin() && isValidId(pageId) && isValidId(draftId) &&
+                              isValidPageDraft(incoming()) && incoming().slug == pageId &&
+                              incoming().updatedAt == request.time;
+        allow delete: if isAdmin() && isValidId(pageId) && isValidId(draftId);
+      }
+
+      match /revisions/{revisionId} {
+        allow read: if isAdmin();
+        allow create: if isAdmin() && isValidId(pageId) && isValidId(revisionId) &&
+                      isValidPageRevision(incoming()) && incoming().slug == pageId &&
+                      incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isAdmin() && isValidId(pageId) && isValidId(revisionId);
+      }
     }
 
     match /quotes/{quoteId} {
       allow read: if isAdmin() || (isSignedIn() && existing().email == request.auth.token.email);
-      allow create: if isValidId(quoteId) && isValidQuote(incoming()) && incoming().status == 'new';
-      allow update: if isAdmin() && isValidId(quoteId) && isValidQuote(incoming());
+      allow create: if isValidId(quoteId) && isValidQuote(incoming()) && incoming().status == 'new' &&
+                    !('followUpDate' in incoming()) && !('followUpNote' in incoming()) &&
+                    !('adminLastReply' in incoming()) && !('adminLastRepliedAt' in incoming());
+      allow update: if isAdmin() && isValidId(quoteId) && isValidQuote(incoming()) &&
+                    incoming().createdAt == existing().createdAt;
       allow delete: if isAdmin() && isValidId(quoteId);
 
       match /comments/{commentId} {
@@ -225,9 +312,26 @@ service cloud.firestore {
       }
     }
 
+    match /quote_tracking/{trackingCode} {
+      allow get: if isValidId(trackingCode) && trackingCode.matches('^IP-[A-Z0-9\\-]+$');
+      allow list: if isAdmin();
+      allow create: if isValidId(trackingCode) && isValidQuoteTracking(incoming()) &&
+                    incoming().trackingCode == trackingCode &&
+                    incoming().status == 'new' &&
+                    incoming().createdAt == request.time &&
+                    incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(trackingCode) && isValidQuoteTracking(incoming()) &&
+                    incoming().trackingCode == existing().trackingCode &&
+                    incoming().createdAt == existing().createdAt &&
+                    incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(trackingCode);
+    }
+
     match /messages/{messageId} {
       allow read: if isAdmin() || (isSignedIn() && existing().email == request.auth.token.email);
       allow create: if isValidId(messageId) && isValidMessage(incoming()) && incoming().status == 'new' &&
+                    !('followUpDate' in incoming()) && !('followUpNote' in incoming()) &&
+                    !('adminLastReply' in incoming()) && !('adminLastRepliedAt' in incoming()) &&
                     !('aiReply' in incoming()) && !('aiReplySubject' in incoming()) &&
                     !('aiRepliedAt' in incoming()) && !('appointmentId' in incoming()) &&
                     !('gmailMessageId' in incoming()) && !('gmailThreadId' in incoming()) &&

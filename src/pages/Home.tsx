@@ -16,32 +16,16 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { usePageContent } from '../hooks/usePageContent';
+import { CMS_MODULES, resolveCmsImage, splitSafeMultiline } from '../lib/cmsConfig';
 import ParallaxCarouselStage, { CarouselSlideMode } from '../components/ParallaxCarouselStage';
 import PageBackdrop from '../components/PageBackdrop';
 import Tilt3DCard from '../components/Tilt3DCard';
 import NewYearCountdown from '../components/NewYearCountdown';
+import ProjectsShowcase from '../components/ProjectsShowcase';
 import TestimonialCarousel from '../components/TestimonialCarousel';
 import starlinkVillaImg from '../assets/images/starlink_coastal_villa_1794800663084.jpg';
 import cctvSecurityImg from '../assets/images/cctv_smart_security_1796113213339.jpg';
 import teamStudioImg from '../assets/images/engineering_team_studio_1794800667828.jpg';
-
-const DEFAULT_CONTENT = {
-  heroBadge: 'Expertise Certifiée',
-  heroTitle: "L'informatique <br /> sans compromis.",
-  heroSubtitle:
-    'Partenaire technique privilégié sur la Petite Côte pour vos installations Starlink, vidéosurveillance, logiciels de gestion et développements Web.',
-  starlinkTitle: 'Installation Starlink',
-  starlinkDesc:
-    'Haut débit par satellite partout, même en zone isolée. Vitesse stable et latence faible pour un confort optimal.',
-  logicielTitle: 'Logiciels & Web',
-  logicielDesc:
-    'Solutions sur mesure pour automatiser votre activité : suivi des ventes, gestion des stocks, comptabilité et sites internet.',
-  videoTitle: 'Vidéosurveillance',
-  videoDesc:
-    'Caméras HD et accès distant sécurisé sur smartphone pour votre villa, hôtel ou commerce.',
-  urgentText: "Besoin d'une intervention rapide ?",
-  urgentPhone: '+221 76 695 27 67',
-};
 
 interface HeroSlide {
   id: CarouselSlideMode;
@@ -105,7 +89,7 @@ const HERO_SLIDES: HeroSlide[] = [
 const CAROUSEL_INTERVAL_MS = 6500;
 
 export default function Home() {
-  const content = usePageContent('home', DEFAULT_CONTENT);
+  const content = usePageContent('home', CMS_MODULES.home.defaultContent);
   const [heroMode, setHeroMode] = useState<CarouselSlideMode>('primary');
   const [autoPlay, setAutoPlay] = useState<boolean>(() => {
     if (
@@ -146,12 +130,16 @@ export default function Home() {
   };
 
   const slideBadge = currentSlide.id === 'primary' ? content.heroBadge : currentSlide.badge;
-  const slideTitleHtml =
-    currentSlide.id === 'primary' ? content.heroTitle : currentSlide.titleHtml;
+  const slideTitleLines = splitSafeMultiline(
+    currentSlide.id === 'primary' ? content.heroTitle : currentSlide.titleHtml
+  );
   const slideSubtitle =
     currentSlide.id === 'primary' ? content.heroSubtitle : currentSlide.subtitle;
 
   const telHref = `tel:${content.urgentPhone.replace(/\s+/g, '')}`;
+  const starlinkSrc = resolveCmsImage(content.starlinkImage, starlinkVillaImg);
+  const videoSrc = resolveCmsImage(content.videoImage, cctvSecurityImg);
+  const logicielSrc = resolveCmsImage(content.logicielImage, teamStudioImg);
 
   return (
     <main className="relative page-glass-backdrop text-slate-100 -mt-24 overflow-x-clip">
@@ -240,8 +228,14 @@ export default function Home() {
                       <h1
                         className="text-3xl sm:text-4xl xl:text-[3.1rem] font-extrabold text-white tracking-tight leading-[1.08] mb-4"
                         style={{ textWrap: 'balance' }}
-                        dangerouslySetInnerHTML={{ __html: slideTitleHtml }}
-                      />
+                      >
+                        {slideTitleLines.map((line, i) => (
+                          <React.Fragment key={i}>
+                            {line}
+                            {i < slideTitleLines.length - 1 && <br />}
+                          </React.Fragment>
+                        ))}
+                      </h1>
 
                       <p className="text-sm sm:text-base text-slate-200/90 leading-relaxed mb-6">
                         {slideSubtitle}
@@ -440,7 +434,7 @@ export default function Home() {
             >
               <div className="relative h-full min-h-[430px] flex flex-col justify-end">
                 <img
-                  src={starlinkVillaImg}
+                  src={starlinkSrc}
                   alt={content.starlinkTitle}
                   referrerPolicy="no-referrer"
                   className="absolute inset-0 w-full h-full object-cover opacity-70 group-hover:scale-105 transition-transform duration-700"
@@ -482,7 +476,7 @@ export default function Home() {
             >
               <div className="relative h-full min-h-[430px] flex flex-col justify-end">
                 <img
-                  src={cctvSecurityImg}
+                  src={videoSrc}
                   alt={content.videoTitle}
                   referrerPolicy="no-referrer"
                   className="absolute inset-0 w-full h-full object-cover opacity-70 group-hover:scale-105 transition-transform duration-700"
@@ -566,7 +560,7 @@ export default function Home() {
 
                 <div className="lg:col-span-5 relative rounded-[1.5rem] overflow-hidden min-h-[250px] border border-white/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.28)]">
                   <img
-                    src={teamStudioImg}
+                    src={logicielSrc}
                     alt={content.logicielTitle}
                     referrerPolicy="no-referrer"
                     className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
@@ -658,7 +652,13 @@ export default function Home() {
         </div>
       </section>
 
-      {/* 4. CLIENT PROOF — FROSTED GLASS TESTIMONIALS */}
+      {/* 4. REALISATIONS RECENTES (CMS DYNAMIQUE) */}
+      <ProjectsShowcase
+        badge={content.projectsBadge}
+        title={content.projectsTitle}
+      />
+
+      {/* 5. CLIENT PROOF — FROSTED GLASS TESTIMONIALS */}
       <section className="relative z-10 py-20 md:py-28 border-t border-white/[0.1] overflow-hidden">
         <motion.div
           initial={{ opacity: 0, y: 24 }}

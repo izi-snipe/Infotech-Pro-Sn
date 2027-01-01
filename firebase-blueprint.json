@@ -2,34 +2,87 @@
   "entities": {
     "Page": {
       "title": "Page",
-      "description": "Represents dynamic page content for the website.",
+      "description": "Represents published page content and SEO metadata for the website.",
       "type": "object",
       "properties": {
-        "title": { "type": "string", "description": "Title of the page" },
-        "content": { "type": "string", "description": "Markdown or HTML content of the page" },
-        "slug": { "type": "string", "description": "URL slug for the page" },
-        "updatedAt": { "type": "number", "description": "Server timestamp of last update" }
+        "title": { "type": "string", "maxLength": 200, "description": "Title of the page" },
+        "content": { "type": "string", "maxLength": 150000, "description": "JSON serialized published content of the page or module" },
+        "slug": { "type": "string", "maxLength": 100, "description": "URL slug or module key" },
+        "seo": { "type": "object", "description": "Optional per-page SEO metadata (title, description, keywords, ogImage)" },
+        "updatedAt": { "type": "number", "description": "Server timestamp of last publish" }
       },
       "required": ["title", "content", "slug", "updatedAt"]
+    },
+    "PageDraft": {
+      "title": "Page Draft",
+      "description": "Private admin-only draft content for a CMS page before publishing.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "maxLength": 100 },
+        "content": { "type": "string", "maxLength": 150000 },
+        "seo": { "type": "object" },
+        "authorEmail": { "type": "string", "maxLength": 160 },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["slug", "content", "updatedAt"]
+    },
+    "PageRevision": {
+      "title": "Page Revision",
+      "description": "Immutable historical snapshot archived on publish or restore.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "maxLength": 100 },
+        "content": { "type": "string", "maxLength": 150000 },
+        "seo": { "type": "object" },
+        "note": { "type": "string", "maxLength": 240 },
+        "action": { "type": "string", "enum": ["publish", "restore", "snapshot"] },
+        "authorEmail": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["slug", "content", "action", "authorEmail", "createdAt"]
     },
     "QuoteRequest": {
       "title": "Quote Request",
       "description": "Represents a request for a quote from the contact page.",
       "type": "object",
       "properties": {
-        "name": { "type": "string" },
-        "email": { "type": "string" },
-        "serviceType": { "type": "string" },
-        "budgetRange": { "type": "string" },
-        "details": { "type": "string" },
+        "name": { "type": "string", "maxLength": 200 },
+        "email": { "type": "string", "maxLength": 200 },
+        "serviceType": { "type": "string", "maxLength": 200 },
+        "budgetRange": { "type": "string", "maxLength": 120 },
+        "details": { "type": "string", "maxLength": 5000 },
+        "attachmentName": { "type": "string", "maxLength": 200 },
+        "trackingCode": { "type": "string", "maxLength": 32 },
+        "estimatedTotalFcfa": { "type": "number" },
+        "followUpDate": { "type": "string", "maxLength": 10 },
+        "followUpNote": { "type": "string", "maxLength": 1000 },
+        "adminLastReply": { "type": "string", "maxLength": 4000 },
+        "adminLastRepliedAt": { "type": "number" },
         "createdAt": { "type": "number" },
         "status": { "type": "string", "enum": ["new", "reviewed", "contacted", "closed"] }
       },
       "required": ["name", "email", "serviceType", "budgetRange", "details", "createdAt", "status"]
     },
+    "QuoteTracking": {
+      "title": "Quote Tracking",
+      "description": "Non-PII public lookup record keyed by high-entropy tracking code for self-service client status tracking.",
+      "type": "object",
+      "properties": {
+        "trackingCode": { "type": "string", "maxLength": 32 },
+        "quoteId": { "type": "string", "maxLength": 128 },
+        "clientFirstName": { "type": "string", "maxLength": 80 },
+        "serviceType": { "type": "string", "maxLength": 200 },
+        "budgetRange": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["new", "reviewed", "contacted", "closed"] },
+        "publicNote": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["trackingCode", "serviceType", "budgetRange", "status", "createdAt", "updatedAt"]
+    },
     "Message": {
       "title": "Message",
-      "description": "Represents a contact message and optional AI response state.",
+      "description": "Represents a contact message and optional CRM reply/reminder state.",
       "type": "object",
       "properties": {
         "name": { "type": "string" },
@@ -38,6 +91,10 @@
         "message": { "type": "string" },
         "createdAt": { "type": "number" },
         "status": { "type": "string", "enum": ["new", "reviewed", "contacted", "closed"] },
+        "followUpDate": { "type": "string", "maxLength": 10 },
+        "followUpNote": { "type": "string", "maxLength": 1000 },
+        "adminLastReply": { "type": "string", "maxLength": 4000 },
+        "adminLastRepliedAt": { "type": "number" },
         "aiReply": { "type": "string" },
         "aiReplySubject": { "type": "string" },
         "aiRepliedAt": { "type": "number" },
@@ -178,11 +235,23 @@
   "firestore": {
     "pages/{pageId}": {
       "schema": { "$ref": "#/entities/Page" },
-      "description": "Content for website pages"
+      "description": "Published content and SEO metadata for website pages"
+    },
+    "pages/{pageId}/drafts/{draftId}": {
+      "schema": { "$ref": "#/entities/PageDraft" },
+      "description": "Private admin drafts before publishing"
+    },
+    "pages/{pageId}/revisions/{revisionId}": {
+      "schema": { "$ref": "#/entities/PageRevision" },
+      "description": "Version history snapshots for CMS rollback"
     },
     "quotes/{quoteId}": {
       "schema": { "$ref": "#/entities/QuoteRequest" },
       "description": "Quote requests from clients"
+    },
+    "quote_tracking/{trackingCode}": {
+      "schema": { "$ref": "#/entities/QuoteTracking" },
+      "description": "Non-PII client lookup documents keyed by high-entropy tracking code"
     },
     "messages/{messageId}": {
       "schema": { "$ref": "#/entities/Message" },

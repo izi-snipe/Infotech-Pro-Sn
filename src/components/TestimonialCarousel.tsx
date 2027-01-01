@@ -1,69 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ChevronLeft, ChevronRight, Pause, Play, Quote, Star } from 'lucide-react';
-
-interface TestimonialItem {
-  id: string;
-  name: string;
-  role: string;
-  service: string;
-  outcome: string;
-  time: string;
-  content: string;
-}
-
-const TESTIMONIALS: TestimonialItem[] = [
-  {
-    id: 'amadou',
-    name: 'Amadou Diallo',
-    role: '4 avis · Saly',
-    service: 'Installation Starlink & Réseau',
-    outcome: '260+ Mbps mesurés · Zone isolée connectée',
-    time: 'il y a 2 mois',
-    content:
-      "L'installation Starlink s'est déroulée de manière très professionnelle. Une équipe réactive et compétente. Je recommande vivement pour toutes les zones isolées.",
-  },
-  {
-    id: 'marie',
-    name: 'Marie Ndiaye',
-    role: '2 avis · Somone',
-    service: 'Wi-Fi Mesh & Vidéosurveillance 4K',
-    outcome: 'Couverture intégrale · Accès mobile chiffré 24/7',
-    time: 'il y a 3 semaines',
-    content:
-      'Notre réseau Wi-Fi était une catastrophe. Infotech Pro a tout refait à neuf et installé des caméras de sécurité de haute qualité. Le service après-vente est exceptionnel.',
-  },
-  {
-    id: 'jean-pierre',
-    name: 'Jean-Pierre T.',
-    role: '1 avis · Mbour',
-    service: 'Développement Web & E-commerce',
-    outcome: 'Boutique en ligne livrée dans les délais',
-    time: 'il y a 4 mois',
-    content:
-      "Infotech Pro a développé notre site web e-commerce de A à Z. Un travail soigné, dans les délais, et une vraie écoute de nos besoins. Bravo à toute l'équipe.",
-  },
-  {
-    id: 'cheikh',
-    name: 'Cheikh Fall',
-    role: '3 avis · Mbour',
-    service: 'Déploiement Odoo ERP & Caisses POS',
-    outcome: 'Stocks & facturation unifiés sur site',
-    time: 'il y a 1 mois',
-    content:
-      'La gestion de nos stocks, devis et encaissements est devenue fluide dès la première semaine. Paramétrage sérieux et formation claire pour toute notre équipe.',
-  },
-  {
-    id: 'fatou',
-    name: 'Fatou Sarr',
-    role: '5 avis · Saly Portudal',
-    service: 'Captation & Live Streaming Broadcast',
-    outcome: 'Diffusion multi-caméras HD sans coupure',
-    time: 'il y a 6 semaines',
-    content:
-      "Prestation broadcast irréprochable pour notre séminaire annuel. Image nette, son clair et diffusion en direct stable du début à la fin devant nos partenaires internationaux.",
-  },
-];
+import { useDynamicCmsBlocks } from '../hooks/usePageContent';
+import { DEFAULT_TESTIMONIALS } from '../lib/cmsConfig';
 
 const AUTO_INTERVAL_MS = 6500;
 
@@ -86,6 +25,10 @@ const slideVariants = {
 };
 
 export default function TestimonialCarousel() {
+  const { testimonials } = useDynamicCmsBlocks();
+  const visibleTestimonials = testimonials.filter((t) => t.visible);
+  const items = visibleTestimonials.length > 0 ? visibleTestimonials : DEFAULT_TESTIMONIALS;
+
   const [activeIndex, setActiveIndex] = useState(0);
   const [direction, setDirection] = useState(1);
   const [isHoverPaused, setIsHoverPaused] = useState(false);
@@ -99,31 +42,38 @@ export default function TestimonialCarousel() {
     return true;
   });
 
-  const activeItem = TESTIMONIALS[activeIndex];
+  const safeIndex = activeIndex % items.length;
+  const activeItem = items[safeIndex];
 
   useEffect(() => {
-    if (!autoPlay || isHoverPaused) return;
+    if (activeIndex >= items.length) {
+      setActiveIndex(0);
+    }
+  }, [activeIndex, items.length]);
+
+  useEffect(() => {
+    if (!autoPlay || isHoverPaused || items.length <= 1) return;
     const id = window.setInterval(() => {
       setDirection(1);
-      setActiveIndex((prev) => (prev + 1) % TESTIMONIALS.length);
+      setActiveIndex((prev) => (prev + 1) % items.length);
     }, AUTO_INTERVAL_MS);
     return () => window.clearInterval(id);
-  }, [autoPlay, isHoverPaused]);
+  }, [autoPlay, isHoverPaused, items.length]);
 
   const goTo = (nextIdx: number) => {
-    if (nextIdx === activeIndex) return;
-    setDirection(nextIdx > activeIndex ? 1 : -1);
+    if (nextIdx === safeIndex) return;
+    setDirection(nextIdx > safeIndex ? 1 : -1);
     setActiveIndex(nextIdx);
   };
 
   const handlePrev = () => {
     setDirection(-1);
-    setActiveIndex((prev) => (prev - 1 + TESTIMONIALS.length) % TESTIMONIALS.length);
+    setActiveIndex((prev) => (prev - 1 + items.length) % items.length);
   };
 
   const handleNext = () => {
     setDirection(1);
-    setActiveIndex((prev) => (prev + 1) % TESTIMONIALS.length);
+    setActiveIndex((prev) => (prev + 1) % items.length);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -164,7 +114,7 @@ export default function TestimonialCarousel() {
           <div className="flex items-center justify-between gap-4 pb-5 border-b border-white/12">
             <div className="flex items-center gap-2.5 text-xs text-slate-300/85">
               <span className="font-mono font-semibold tabular-nums text-white">
-                {String(activeIndex + 1).padStart(2, '0')} / {String(TESTIMONIALS.length).padStart(2, '0')}
+                {String(safeIndex + 1).padStart(2, '0')} / {String(items.length).padStart(2, '0')}
               </span>
               <span className="text-white/30" aria-hidden="true">·</span>
               <span className="text-sky-200 font-medium truncate">{activeItem.service}</span>
@@ -257,8 +207,8 @@ export default function TestimonialCarousel() {
         {/* Right: Interactive Client Selector Queue */}
         <div className="lg:col-span-5 flex flex-col justify-between gap-2 lg:border-l lg:border-white/12 lg:pl-8">
           <div className="space-y-2">
-            {TESTIMONIALS.map((item, idx) => {
-              const isSelected = idx === activeIndex;
+            {items.map((item, idx) => {
+              const isSelected = idx === safeIndex;
               return (
                 <button
                   key={item.id}

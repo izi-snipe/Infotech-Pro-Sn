@@ -6,17 +6,20 @@ import {
   Menu,
   MessageSquare,
   Radio,
+  SearchCheck,
   User,
   X,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
+import { useI18n } from '../lib/i18n';
 import Logo from './Logo';
 
 export default function Header() {
   const [isOpen, setIsOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const location = useLocation();
+  const { lang, setLang, t } = useI18n();
 
   useEffect(() => {
     const handleScroll = () => {
@@ -39,11 +42,12 @@ export default function Header() {
   };
 
   const navLinks = [
-    { name: 'Accueil', path: '/', icon: Home },
-    { name: 'Services', path: '/services', icon: Compass },
-    { name: 'Streaming', path: '/streaming', icon: Radio },
-    { name: 'À propos', path: '/about', icon: User },
-    { name: 'Contact', path: '/contact', icon: MessageSquare },
+    { name: t('nav.home'), path: '/', icon: Home },
+    { name: t('nav.services'), path: '/services', icon: Compass },
+    { name: t('nav.streaming'), path: '/streaming', icon: Radio },
+    { name: t('nav.about'), path: '/about', icon: User },
+    { name: t('nav.track'), path: '/suivi', icon: SearchCheck },
+    { name: t('nav.contact'), path: '/contact', icon: MessageSquare },
   ];
 
   return (
@@ -72,11 +76,11 @@ export default function Header() {
           />
         </Link>
 
-        {/* Desktop 1st-Style Smoked Frosted Glass Nav Bar */}
+        {/* Desktop Smoked Frosted Glass Nav Bar */}
         <nav
           aria-label="Navigation principale"
           className={cn(
-            'pointer-events-auto hidden lg:flex items-center rounded-full p-1.5 gap-1 relative overflow-hidden transition-all duration-300',
+            'pointer-events-auto hidden lg:flex items-center rounded-full p-1.5 gap-0.5 relative overflow-hidden transition-all duration-300',
             'bg-gradient-to-b from-[#2c2d34]/75 via-[#18191f]/78 to-[#111216]/82 backdrop-blur-2xl',
             'border border-white/25',
             'shadow-[0_22px_50px_-12px_rgba(0,0,0,0.5),inset_0_1px_1px_rgba(255,255,255,0.42),inset_0_-1px_1px_rgba(255,255,255,0.12)]'
@@ -91,7 +95,7 @@ export default function Header() {
                 to={link.path}
                 onClick={(e) => handleLinkClick(e, link.path)}
                 className={cn(
-                  'relative px-4.5 py-2.5 rounded-full text-sm transition-colors duration-200 flex items-center gap-2 whitespace-nowrap shrink-0',
+                  'relative px-3.5 py-2.5 rounded-full text-sm transition-colors duration-200 flex items-center gap-1.5 whitespace-nowrap shrink-0',
                   isSelected
                     ? 'text-[#141518] font-semibold'
                     : 'text-white/85 font-medium hover:text-white hover:bg-white/10'
@@ -110,7 +114,7 @@ export default function Header() {
                   />
                 )}
                 <Icon
-                  size={16}
+                  size={15}
                   strokeWidth={isSelected ? 2.25 : 1.85}
                   className="relative z-10 shrink-0"
                 />
@@ -120,23 +124,69 @@ export default function Header() {
           })}
         </nav>
 
-        {/* Subtle right spacer on desktop to keep the glass dock centered visually */}
-        <div className="hidden lg:block w-12 shrink-0" aria-hidden="true" />
+        {/* Desktop Language Switcher Glass Pill */}
+        <div
+          role="group"
+          aria-label="Language"
+          className={cn(
+            'pointer-events-auto hidden lg:inline-flex items-center p-1 rounded-full shrink-0',
+            'bg-[#17181d]/78 backdrop-blur-2xl border border-white/25',
+            'shadow-[0_14px_38px_-10px_rgba(0,0,0,0.45),inset_0_1px_1px_rgba(255,255,255,0.3)]'
+          )}
+        >
+          {(['fr', 'en'] as const).map((code) => (
+            <button
+              key={code}
+              type="button"
+              onClick={() => setLang(code)}
+              className={cn(
+                'px-2.5 py-1.5 rounded-full text-[11px] font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap',
+                lang === code
+                  ? 'bg-white text-slate-950 shadow-sm'
+                  : 'text-white/75 hover:text-white'
+              )}
+            >
+              {code}
+            </button>
+          ))}
+        </div>
 
         {/* Mobile Glass Toggle */}
-        <button
-          type="button"
-          aria-label={isOpen ? 'Fermer le menu' : 'Ouvrir le menu'}
-          className={cn(
-            'pointer-events-auto lg:hidden text-white p-3 rounded-full transition-all cursor-pointer',
-            'bg-[#18191f]/80 backdrop-blur-2xl border border-white/25',
-            'shadow-[0_14px_34px_-8px_rgba(0,0,0,0.45),inset_0_1px_1px_rgba(255,255,255,0.35)]',
-            'hover:bg-[#23252e]/85'
-          )}
-          onClick={() => setIsOpen(!isOpen)}
-        >
-          {isOpen ? <X size={20} /> : <Menu size={20} />}
-        </button>
+        <div className="pointer-events-auto lg:hidden flex items-center gap-2">
+          <div
+            role="group"
+            aria-label="Language"
+            className="inline-flex items-center p-0.5 rounded-full bg-[#18191f]/80 backdrop-blur-2xl border border-white/25"
+          >
+            {(['fr', 'en'] as const).map((code) => (
+              <button
+                key={code}
+                type="button"
+                onClick={() => setLang(code)}
+                className={cn(
+                  'px-2.5 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-wider cursor-pointer transition-colors',
+                  lang === code ? 'bg-white text-slate-950' : 'text-white/75'
+                )}
+              >
+                {code}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            aria-label={isOpen ? t('nav.menuClose') : t('nav.menuOpen')}
+            className={cn(
+              'text-white p-3 rounded-full transition-all cursor-pointer',
+              'bg-[#18191f]/80 backdrop-blur-2xl border border-white/25',
+              'shadow-[0_14px_34px_-8px_rgba(0,0,0,0.45),inset_0_1px_1px_rgba(255,255,255,0.35)]',
+              'hover:bg-[#23252e]/85'
+            )}
+            onClick={() => setIsOpen(!isOpen)}
+          >
+            {isOpen ? <X size={20} /> : <Menu size={20} />}
+          </button>
+        </div>
       </div>
 
       {/* Mobile Smoked Glass Drawer */}

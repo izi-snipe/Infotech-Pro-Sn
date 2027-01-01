@@ -39,30 +39,222 @@ export async function safeParseJsonResponse<T = Record<string, any>>(res: Respon
   }
 }
 
+export function escapeHtml(input: string): string {
+  return input
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+export interface EmailAttachmentPayload {
+  filename: string;
+  contentType: string;
+  base64: string;
+}
+
 export interface ServerNotifyPayload {
-  kind: 'message' | 'quote' | 'newsletter';
+  kind: 'message' | 'quote' | 'newsletter' | 'quote_comment';
   name: string;
   email: string;
   subject?: string;
   serviceType?: string;
   budgetRange?: string;
+  trackingCode?: string;
   content: string;
+  attachment?: EmailAttachmentPayload;
 }
 
 export async function notifyOwnerByEmail(
   payload: ServerNotifyPayload
-): Promise<{ delivered: boolean; reason?: string }> {
+): Promise<{
+  delivered: boolean;
+  attachmentDelivered?: boolean;
+  provider?: string;
+  reason?: string;
+}> {
   try {
     const res = await fetch(apiUrl('/api/notify-email'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
-    if (!res.ok) return { delivered: false };
-    const data = await safeParseJsonResponse<{ delivered?: boolean; reason?: string }>(res);
-    return { delivered: Boolean(data.delivered), reason: data.reason };
+    if (!res.ok) return { delivered: false, attachmentDelivered: false };
+    const data = await safeParseJsonResponse<{
+      delivered?: boolean;
+      attachmentDelivered?: boolean;
+      provider?: string;
+      reason?: string;
+    }>(res);
+    return {
+      delivered: Boolean(data.delivered),
+      attachmentDelivered: Boolean(data.attachmentDelivered),
+      provider: data.provider,
+      reason: data.reason,
+    };
   } catch {
-    return { delivered: false };
+    return { delivered: false, attachmentDelivered: false };
   }
 }
 
+export async function sendFormSubmitFallback(payload: ServerNotifyPayload): Promise<boolean> {
+  try {
+    const label =
+      payload.kind === 'quote'
+        ? 'Demande de devis'
+        : payload.kind === 'newsletter'
+          ? 'Inscription actualités'
+          : payload.kind === 'quote_comment'
+            ? 'Commentaire sur devis'
+            : 'Message client';
+
+    const res = await fetch('https://formsubmit.co/ajax/infotechprosn@gmail.com', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({
+        _subject: `Alerte INFOTECH PRO SN : ${label} de ${payload.name || payload.email}`,
+        _replyto: payload.email,
+        Type: label,
+        Nom: payload.name || payload.email,
+        Email: payload.email,
+        Sujet: payload.subject || label,
+        Service: payload.serviceType || 'Non spécifié',
+        Budget: payload.budgetRange || 'Non spécifié',
+        ...(payload.trackingCode ? { CodeSuivi: payload.trackingCode } : {}),
+        ...(payload.attachment ? { PieceJointe: payload.attachment.filename } : {}),
+        Message: payload.content || '',
+        _template: 'box',
+        _captcha: 'false',
+      }),
+    });
+
+    if (!res.ok) return false;
+    const data = (await res.json().catch(() => ({}))) as { success?: boolean | string };
+    return data.success === true || String(data.success || '').toLowerCase() === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export async function dispatchOwnerEmailAlert(
+  payload: ServerNotifyPayload
+): Promise<{ delivered: boolean; attachmentDelivered?: boolean; provider?: string }> {
+  const serverResult = await notifyOwnerByEmail(payload);
+  if (serverResult.delivered) {
+    return {
+      delivered: true,
+      attachmentDelivered: serverResult.attachmentDelivered,
+      provider: serverResult.provider || 'server',
+    };
+  }
+
+  const fallbackOk = await sendFormSubmitFallback(payload);
+  return {
+    delivered: fallbackOk,
+    attachmentDelivered: false,
+    provider: fallbackOk ? 'formsubmit_client' : undefined,
+  };
+}
+
+export async function sendAdminReplyEmail(params: {
+  idToken: string;
+  to: string;
+  clientName: string;
+  subject: string;
+  message: string;
+  trackingCode?: string;
+}): Promise<{ delivered: boolean; provider?: string; error?: string; reason?: string }> {
+  try {
+    const res = await fetch(apiUrl('/api/admin/reply-email'), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${params.idToken}`,
+      },
+      body: JSON.stringify({
+        to: params.to,
+        clientName: params.clientName,
+        subject: params.subject,
+        message: params.message,
+        trackingCode: params.trackingCode,
+      }),
+    });
+    const data = await safeParseJsonResponse<{
+      ok?: boolean;
+      delivered?: boolean;
+      provider?: string;
+      error?: string;
+      reason?: string;
+    }>(res);
+    if (!res.ok) {
+      return { delivered: false, error: data.error || `Erreur serveur (${res.status})` };
+    }
+    return {
+      delivered: Boolean(data.delivered),
+      provider: data.provider,
+      reason: data.reason,
+      error: data.error,
+    };
+  } catch (err) {
+    return {
+      delivered: false,
+      error: err instanceof Error ? err.message : 'Erreur réseau lors de l’envoi.',
+    };
+  }
+}
+
+export function generateTrackingCode(): string {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const bytes = new Uint8Array(8);
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+  }
+  const raw = Array.from(bytes, (b) => alphabet[b % alphabet.length]).join('');
+  return `IP-${raw.slice(0, 4)}-${raw.slice(4, 8)}`;
+}
+
+export function fileToAttachmentPayload(
+  file: File
+): Promise<{ payload?: EmailAttachmentPayload; error?: string }> {
+  const allowed = new Set([
+    'application/pdf',
+    'application/msword',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'image/jpeg',
+    'image/png',
+    'image/webp',
+  ]);
+  const maxBytes = 7 * 1024 * 1024;
+  if (!allowed.has(file.type)) {
+    return Promise.resolve({
+      error: 'Format non supporté. Utilisez PDF, DOC, DOCX, JPG, PNG ou WEBP.',
+    });
+  }
+  if (file.size > maxBytes) {
+    return Promise.resolve({
+      error: 'Le fichier dépasse la taille maximale de 7 Mo.',
+    });
+  }
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      const base64 = result.replace(/^data:[^;]+;base64,/, '');
+      resolve({
+        payload: {
+          filename: file.name,
+          contentType: file.type,
+          base64,
+        },
+      });
+    };
+    reader.onerror = () => resolve({ error: 'Impossible de lire le fichier sélectionné.' });
+    reader.readAsDataURL(file);
+  });
+}

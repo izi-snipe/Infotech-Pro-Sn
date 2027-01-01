@@ -14,46 +14,13 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { usePageContent } from '../hooks/usePageContent';
+import { CMS_MODULES, resolveCmsImage, splitSafeMultiline } from '../lib/cmsConfig';
 import ParallaxCarouselStage, { CarouselSlideMode } from '../components/ParallaxCarouselStage';
 import PageBackdrop from '../components/PageBackdrop';
 import Tilt3DCard from '../components/Tilt3DCard';
 import ITEventFeed from '../components/ITEventFeed';
 import TechStackSection from '../components/TechStackSection';
 import teamStudioImg from '../assets/images/engineering_team_studio_1794800667828.jpg';
-
-const DEFAULT_CONTENT = {
-  badge: "À propos d'Infotech Pro Sn",
-  title:
-    'Expertise technique,\n<span class="text-sky-400">engagement local.</span>',
-  subtitle:
-    "Infotech Pro Sn est née de la volonté d'offrir un support technique de haut niveau à Saly et Mbour, alliant réactivité internationale et proximité sénégalaise.",
-  histoireTitle: 'Notre Histoire',
-  histoireP1:
-    "Basée au cœur de la Petite Côte, notre agence s'est rapidement imposée comme le partenaire de confiance des particuliers et des professionnels exigeants.",
-  histoireP2:
-    "De l'installation de solutions de connectivité par satellite à la sécurisation des espaces par la vidéosurveillance intelligente, nous repoussons les limites du possible pour connecter le Sénégal au reste du monde.",
-  mission: 'Simplifier la technologie pour nos clients au quotidien.',
-  vision: 'Devenir le pilier technologique de la Petite Côte.',
-  event1Badge: 'Présence Internationale',
-  event1Title: 'GITEX Africa',
-  event1Image: 'https://gitexafrica.com/images/gitex-africa-logo.svg',
-  event1Desc:
-    "Infotech Pro Sn est fière de participer aux événements majeurs de l'innovation technologique en Afrique. Le GITEX Africa nous permet de découvrir les dernières avancées du secteur et de nouer des partenariats stratégiques pour vous offrir les solutions de demain.",
-  event1Tag: 'Veille technologique & Innovation continue',
-  event2Badge: 'Partenariat ERP',
-  event2Title: 'Odoo Show',
-  event2Image:
-    'https://upload.wikimedia.org/wikipedia/commons/4/4d/Odoo_logo_rgb.svg',
-  event2Desc:
-    "Notre participation active à l'Odoo Show réaffirme notre expertise dans l'intégration de solutions de gestion d'entreprise. Cet événement est l'occasion d'échanger sur les meilleures pratiques et de certifier nos compétences sur la plateforme Odoo.",
-  event2Tag: 'Expertise certifiée & Solutions de gestion intégrées',
-  event3Badge: 'Cybersécurité Mondiale',
-  event3Title: 'GISEC Global',
-  event3Image: 'https://gisec.ae/images/GisecUpdatedLogo_as.png',
-  event3Desc:
-    "Nous participons au salon international de la cybersécurité GISEC pour rester à la pointe des solutions de protection des données et d'infrastructures informatiques. Cet événement incontournable nous permet de renforcer notre pôle sécurité.",
-  event3Tag: 'Sécurité & Protection des données',
-};
 
 const PARTNERS = [
   {
@@ -107,28 +74,31 @@ const PARTNERS = [
 ];
 
 export default function About() {
-  const content = usePageContent('about', DEFAULT_CONTENT);
+  const content = usePageContent('about', CMS_MODULES.about.defaultContent);
   const [globeMode, setGlobeMode] = useState<CarouselSlideMode>('primary');
+
+  const titleLines = splitSafeMultiline(content.title);
+  const storyImgSrc = resolveCmsImage(content.storyImage, teamStudioImg);
 
   const stats = [
     {
-      label: 'Interventions',
-      value: '500+',
+      label: content.stat1Label,
+      value: content.stat1Value,
       icon: <Zap size={18} className="text-amber-400" />,
     },
     {
-      label: 'Clients satisfaits',
-      value: '300+',
+      label: content.stat2Label,
+      value: content.stat2Value,
       icon: <Heart size={18} className="text-rose-400" />,
     },
     {
-      label: "Années d'expertise",
-      value: '10+',
+      label: content.stat3Label,
+      value: content.stat3Value,
       icon: <Award size={18} className="text-sky-400" />,
     },
     {
-      label: 'Zone couverte',
-      value: 'Petite Côte',
+      label: content.stat4Label,
+      value: content.stat4Value,
       icon: <Globe size={18} className="text-teal-400" />,
     },
   ];
@@ -181,10 +151,16 @@ export default function About() {
               </div>
 
               <h1
-                className="text-4xl sm:text-5xl lg:text-[3.5rem] font-bold text-white tracking-tight leading-[1.08] mb-6 whitespace-pre-line"
+                className="text-4xl sm:text-5xl lg:text-[3.5rem] font-bold text-white tracking-tight leading-[1.08] mb-6"
                 style={{ textWrap: 'balance' }}
-                dangerouslySetInnerHTML={{ __html: content.title }}
-              />
+              >
+                {titleLines.map((line, i) => (
+                  <React.Fragment key={i}>
+                    <span className={i === 1 ? 'text-sky-400' : undefined}>{line}</span>
+                    {i < titleLines.length - 1 && <br />}
+                  </React.Fragment>
+                ))}
+              </h1>
 
               <p className="text-base md:text-lg text-slate-300/90 leading-relaxed mb-8 max-w-xl">
                 {content.subtitle}
@@ -252,7 +228,7 @@ export default function About() {
 
                 <div className="md:col-span-5 relative min-h-[260px] md:min-h-full overflow-hidden">
                   <img
-                    src={teamStudioImg}
+                    src={storyImgSrc}
                     alt="L'équipe d'ingénierie Infotech Pro Sn"
                     referrerPolicy="no-referrer"
                     className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
