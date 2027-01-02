@@ -58,10 +58,11 @@ import CmsStudio from '../components/cms/CmsStudio';
 import AdminCrmActions, { mapAdminStatusToTracking } from '../components/admin/AdminCrmActions';
 import AdminAppointmentsTab from '../components/admin/AdminAppointmentsTab';
 import AdminEmailStudioTab from '../components/admin/AdminEmailStudioTab';
+import AdminWhatsAppTab from '../components/admin/AdminWhatsAppTab';
 import { CMS_MODULES, CmsModuleSlug } from '../lib/cmsConfig';
 import { downloadQuotePdf } from '../lib/pdfQuote';
 
-type TabId = 'overview' | 'quotes' | 'messages' | 'appointments' | 'newsletter' | 'pages';
+type TabId = 'overview' | 'quotes' | 'messages' | 'appointments' | 'newsletter' | 'whatsapp' | 'pages';
 type StatusFilter = 'all' | 'new' | 'reviewed' | 'contacted' | 'closed' | 'followup';
 type ChartSeriesFilter = 'all' | 'quotes' | 'messages';
 
@@ -806,6 +807,7 @@ export default function Admin() {
         { id: 'messages', label: 'Messages clients', icon: <Mail size={16} />, badge: newMessagesCount },
         { id: 'appointments', label: 'Rendez-vous', icon: <Calendar size={16} /> },
         { id: 'newsletter', label: 'Newsletter & Modèles', icon: <Send size={16} /> },
+        { id: 'whatsapp', label: 'WhatsApp IA & Meta', icon: <MessageSquare size={16} /> },
       ],
     },
     {
@@ -834,6 +836,10 @@ export default function Admin() {
     newsletter: {
       title: 'Newsletter & Modèles d’emails',
       subtitle: 'Diffusez des campagnes, exportez vos abonnés et créez vos modèles réutilisables.',
+    },
+    whatsapp: {
+      title: 'WhatsApp IA & Meta Cloud API',
+      subtitle: 'Suivez les conversations, testez la qualification Gemini et gérez le webhook Meta.',
     },
     pages: {
       title: 'Studio CMS',
@@ -2213,6 +2219,11 @@ export default function Admin() {
             {/* NEWSLETTER & EMAIL TEMPLATES TAB */}
             {activeTab === 'newsletter' && (
               <AdminEmailStudioTab t={{ ...t, surface: t.card }} isDark={isDark} />
+            )}
+
+            {/* WHATSAPP AI & META CLOUD API TAB */}
+            {activeTab === 'whatsapp' && (
+              <AdminWhatsAppTab t={{ ...t, surface: t.card }} isDark={isDark} />
             )}
 
             {/* PAGES CMS TAB */}

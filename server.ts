@@ -1,10 +1,39 @@
+import crypto from 'crypto';
 import 'dotenv/config';
-import express from 'express';
+import express, { type Request } from 'express';
 import fs from 'fs';
 import nodemailer from 'nodemailer';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
+import {
+  getConversationById,
+  getMetaWhatsAppConfig,
+  isGeminiConfigured,
+  listRecentConversations,
+  normalizeLanguage,
+  qualifyLeadWithGemini,
+  sanitizePhoneDigits,
+  sendMetaWhatsAppMessage,
+  upsertConversationTurn,
+  verifyMetaWebhookSignature,
+  WhatsAppServiceError,
+} from './server/whatsapp';
+
+type RawBodyRequest = Request & { rawBody?: Buffer };
+const processedWebhookIds = new Set<string>();
+const MAX_PROCESSED_WEBHOOK_IDS = 500;
+
+function trackWebhookMessageId(msgId: string): boolean {
+  if (!msgId) return true;
+  if (processedWebhookIds.has(msgId)) return false;
+  processedWebhookIds.add(msgId);
+  if (processedWebhookIds.size > MAX_PROCESSED_WEBHOOK_IDS) {
+    const oldest = processedWebhookIds.values().next().value;
+    if (oldest) processedWebhookIds.delete(oldest);
+  }
+  return true;
+}
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -165,10 +194,92 @@ function getSmtpConfig() {
   };
 }
 
+async function sendWhatsAppEscalationAlert(params: {
+  contactName: string;
+  contactPhone: string;
+  channel: string;
+  service: string;
+  location: string;
+  estimatedBudgetFcfa: number;
+  reason: string;
+  summary: string;
+  lastMessage: string;
+}) {
+  const smtp = getSmtpConfig();
+  if (!smtp.configured) return;
+  try {
+    const transporter = nodemailer.createTransport({
+      host: smtp.host,
+      port: smtp.port,
+      secure: smtp.port === 465,
+      auth: { user: smtp.user, pass: smtp.pass },
+    });
+    const budgetText =
+      params.estimatedBudgetFcfa > 0
+        ? `${params.estimatedBudgetFcfa.toLocaleString('fr-FR')} FCFA`
+        : 'À définir';
+    const subject = `[Infotech Pro Sn · Alerte WhatsApp IA] ${params.contactName} (${params.contactPhone})`;
+    const text = [
+      'ESCALADE PROSPECT WHATSAPP IA — INFOTECH PRO SN',
+      '',
+      `Contact : ${params.contactName}`,
+      `Téléphone / Canal : ${params.contactPhone} (${params.channel})`,
+      `Service détecté : ${params.service || 'Non précisé'}`,
+      `Localisation : ${params.location || 'Non précisée'}`,
+      `Estimation indicative : ${budgetText}`,
+      `Raison d’escalade : ${params.reason || 'Demande d’intervention humaine'}`,
+      '',
+      `Résumé IA : ${params.summary || '(Aucun résumé)'}`,
+      `Dernier message : ${params.lastMessage}`,
+    ].join('\n');
+    const html = `
+      <div style="font-family:'Segoe UI',Arial,sans-serif;max-width:620px;margin:0 auto;background:#071226;color:#e2e8f0;border-radius:16px;overflow:hidden;border:1px solid #1e3a5f;">
+        <div style="background:linear-gradient(135deg,#0b2244,#0d3a66);padding:20px 24px;border-bottom:1px solid #1e3a5f;">
+          <p style="margin:0 0 4px;font-size:11px;letter-spacing:0.14em;text-transform:uppercase;color:#fbbf24;font-weight:700;">Infotech Pro Sn · Escalade WhatsApp IA</p>
+          <h2 style="margin:0;font-size:19px;color:#ffffff;">${escapeHtml(params.contactName)} — ${escapeHtml(params.service || 'Prospect')}</h2>
+        </div>
+        <div style="padding:22px 24px;font-size:14px;line-height:1.6;">
+          <p style="margin:0 0 8px;"><strong>Contact :</strong> ${escapeHtml(params.contactPhone)} (${escapeHtml(params.channel)})</p>
+          <p style="margin:0 0 8px;"><strong>Localisation :</strong> ${escapeHtml(params.location || 'Non précisée')}</p>
+          <p style="margin:0 0 8px;"><strong>Budget indicatif :</strong> ${escapeHtml(budgetText)}</p>
+          <p style="margin:0 0 12px;color:#fde68a;"><strong>Motif :</strong> ${escapeHtml(params.reason || 'Demande d’intervention humaine')}</p>
+          <div style="background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);border-radius:10px;padding:12px 14px;margin-bottom:10px;">
+            <p style="margin:0 0 4px;font-size:11px;text-transform:uppercase;color:#94a3b8;">Résumé IA</p>
+            <p style="margin:0;">${escapeHtml(params.summary || '(Aucun résumé)')}</p>
+          </div>
+          <div style="background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.25);border-radius:10px;padding:12px 14px;">
+            <p style="margin:0 0 4px;font-size:11px;text-transform:uppercase;color:#7dd3fc;">Dernier message client</p>
+            <p style="margin:0;white-space:pre-wrap;">${escapeHtml(params.lastMessage)}</p>
+          </div>
+        </div>
+      </div>
+    `;
+    await transporter.sendMail({
+      from: `"Infotech Pro Sn · WhatsApp IA" <${smtp.user}>`,
+      to: smtp.targetEmail,
+      subject,
+      text,
+      html,
+    });
+  } catch (err) {
+    console.error('WhatsApp escalation email failed:', err instanceof Error ? err.message : err);
+  }
+}
+
 async function startServer() {
   const app = express();
   app.set('trust proxy', true);
-  app.use(express.json({ limit: '1mb' }));
+  app.use(
+    express.json({
+      limit: '1mb',
+      verify: (req, _res, buf) => {
+        const rawReq = req as RawBodyRequest;
+        if (rawReq.originalUrl && rawReq.originalUrl.startsWith('/api/whatsapp/webhook')) {
+          rawReq.rawBody = Buffer.from(buf);
+        }
+      },
+    })
+  );
 
   app.use('/api', (req, res, next) => {
     const allowedOriginsRaw = (process.env.ALLOWED_ORIGINS || '').trim();
@@ -786,6 +897,347 @@ async function startServer() {
       total: uniqueEmails.length,
       reason: 'smtp_unconfigured',
     });
+  });
+
+  // =========================================================================
+  // META WHATSAPP CLOUD API & FLOATING WHATSAPP AI WIDGET ROUTES
+  // =========================================================================
+
+  // Public Meta Webhook Verification Challenge (GET)
+  app.get('/api/whatsapp/webhook', (req, res) => {
+    const mode = typeof req.query['hub.mode'] === 'string' ? req.query['hub.mode'] : '';
+    const token = typeof req.query['hub.verify_token'] === 'string' ? req.query['hub.verify_token'] : '';
+    const challenge =
+      typeof req.query['hub.challenge'] === 'string' ? req.query['hub.challenge'] : '';
+
+    const cfg = getMetaWhatsAppConfig();
+    if (!cfg.verifyTokenConfigured) {
+      return res.status(503).send('WHATSAPP_VERIFY_TOKEN non configuré.');
+    }
+
+    const expectedBuf = Buffer.from(cfg.verifyToken, 'utf8');
+    const providedBuf = Buffer.from(token, 'utf8');
+    const tokenMatches =
+      expectedBuf.length === providedBuf.length &&
+      crypto.timingSafeEqual(expectedBuf, providedBuf);
+
+    if (mode === 'subscribe' && tokenMatches) {
+      return res.status(200).type('text/plain').send(challenge);
+    }
+    return res.status(403).send('Verification failed');
+  });
+
+  // Public Meta Webhook Receiver (POST)
+  app.post('/api/whatsapp/webhook', (req, res) => {
+    const cfg = getMetaWhatsAppConfig();
+    if (cfg.appSecretConfigured) {
+      const signature = req.headers['x-hub-signature-256'];
+      const sigStr = typeof signature === 'string' ? signature : undefined;
+      const rawBody = (req as RawBodyRequest).rawBody;
+      if (!verifyMetaWebhookSignature(rawBody, sigStr, cfg.appSecret)) {
+        return res.status(401).json({ ok: false, error: 'Signature Meta invalide.' });
+      }
+    }
+
+    const body = req.body as {
+      object?: string;
+      entry?: Array<{
+        changes?: Array<{
+          field?: string;
+          value?: {
+            contacts?: Array<{ wa_id?: string; profile?: { name?: string } }>;
+            messages?: Array<{
+              id?: string;
+              from?: string;
+              type?: string;
+              text?: { body?: string };
+            }>;
+          };
+        }>;
+      }>;
+    };
+
+    if (body?.object !== 'whatsapp_business_account' || !Array.isArray(body.entry)) {
+      return res.sendStatus(200);
+    }
+
+    // Acknowledge Meta promptly to prevent retry storms
+    res.sendStatus(200);
+
+    void (async () => {
+      for (const entry of body.entry || []) {
+        for (const change of entry.changes || []) {
+          if (change.field && change.field !== 'messages') continue;
+          const contacts = change.value?.contacts || [];
+          const messages = change.value?.messages || [];
+
+          for (const msg of messages) {
+            if (msg.type !== 'text') continue;
+            const msgId = typeof msg.id === 'string' ? msg.id : '';
+            if (!trackWebhookMessageId(msgId)) continue;
+
+            const fromPhone = sanitizePhoneDigits(msg.from);
+            const incomingText = typeof msg.text?.body === 'string' ? msg.text.body.trim() : '';
+            if (!fromPhone || !incomingText) continue;
+
+            const matchedContact = contacts.find((c) => sanitizePhoneDigits(c.wa_id) === fromPhone);
+            const contactName =
+              cleanHeaderText(matchedContact?.profile?.name || '', 120) || `+${fromPhone}`;
+            const convId = `wa_${fromPhone}`;
+            const existingConv = getConversationById(convId);
+            const history = (existingConv?.messages || [])
+              .filter((m) => m.sender === 'client' || m.sender === 'assistant')
+              .slice(-10)
+              .map((m) => ({
+                role: (m.sender === 'client' ? 'user' : 'assistant') as 'user' | 'assistant',
+                text: m.text,
+              }));
+
+            upsertConversationTurn({
+              id: convId,
+              contactName,
+              contactPhone: `+${fromPhone}`,
+              channel: 'whatsapp',
+              language: existingConv?.language || 'fr',
+              userMessage: incomingText,
+              externalMessageId: msgId || undefined,
+            });
+
+            try {
+              const qualification = await qualifyLeadWithGemini({
+                message: incomingText,
+                history,
+                languageHint: existingConv?.language || 'fr',
+              });
+
+              const sendRes = await sendMetaWhatsAppMessage({
+                to: fromPhone,
+                text: qualification.reply,
+              });
+
+              upsertConversationTurn({
+                id: convId,
+                contactName,
+                contactPhone: `+${fromPhone}`,
+                channel: 'whatsapp',
+                language: qualification.language,
+                assistantMessage: qualification.reply,
+                deliveryStatus: sendRes.ok ? 'sent' : 'failed',
+                externalMessageId: sendRes.messageId,
+                qualification,
+              });
+
+              if (qualification.needsHumanAttention) {
+                await sendWhatsAppEscalationAlert({
+                  contactName,
+                  contactPhone: `+${fromPhone}`,
+                  channel: 'WhatsApp Cloud API',
+                  service: qualification.detectedService,
+                  location: qualification.location,
+                  estimatedBudgetFcfa: qualification.estimatedBudgetFcfa,
+                  reason: qualification.escalationReason,
+                  summary: qualification.qualificationSummary,
+                  lastMessage: incomingText,
+                });
+              }
+            } catch (err) {
+              console.error(
+                'WhatsApp webhook AI processing error:',
+                err instanceof Error ? err.message : err
+              );
+            }
+          }
+        }
+      }
+    })();
+  });
+
+  // Public Floating WhatsApp AI Widget chat endpoint (rate-limited)
+  app.post('/api/whatsapp/chat', async (req, res) => {
+    const clientIp = req.ip || 'unknown';
+    if (isRateLimited(`wa_chat_${clientIp}`)) {
+      return res.status(429).json({
+        ok: false,
+        error: 'Trop de messages envoyés. Veuillez patienter quelques instants.',
+      });
+    }
+
+    const message = cleanBodyText(req.body?.message, 1500);
+    if (!message) {
+      return res.status(400).json({ ok: false, error: 'Message requis.' });
+    }
+
+    const rawSessionId = cleanHeaderText(req.body?.sessionId, 64).replace(/[^a-zA-Z0-9_-]/g, '');
+    const sessionId = rawSessionId || `web_${crypto.randomBytes(6).toString('hex')}`;
+    const langHint = normalizeLanguage(req.body?.language);
+    const contactName = cleanHeaderText(req.body?.contactName, 100) || 'Visiteur Site Web';
+
+    try {
+      const qualification = await qualifyLeadWithGemini({
+        message,
+        history: req.body?.history,
+        languageHint: langHint,
+      });
+
+      upsertConversationTurn({
+        id: sessionId,
+        contactName,
+        contactPhone: 'web-widget',
+        channel: 'web_widget',
+        language: qualification.language,
+        userMessage: message,
+        assistantMessage: qualification.reply,
+        deliveryStatus: 'sent',
+        qualification,
+      });
+
+      if (qualification.needsHumanAttention) {
+        void sendWhatsAppEscalationAlert({
+          contactName,
+          contactPhone: 'Widget Web',
+          channel: 'Widget WhatsApp IA',
+          service: qualification.detectedService,
+          location: qualification.location,
+          estimatedBudgetFcfa: qualification.estimatedBudgetFcfa,
+          reason: qualification.escalationReason,
+          summary: qualification.qualificationSummary,
+          lastMessage: message,
+        });
+      }
+
+      return res.json({
+        ok: true,
+        sessionId,
+        ...qualification,
+      });
+    } catch (err) {
+      if (err instanceof WhatsAppServiceError) {
+        return res.status(err.status).json({ ok: false, code: err.code, error: err.message });
+      }
+      return res.status(502).json({
+        ok: false,
+        code: 'whatsapp_chat_error',
+        error: 'Erreur temporaire du conseiller IA. Vous pouvez continuer sur WhatsApp.',
+      });
+    }
+  });
+
+  // Admin: Meta Cloud API & Gemini config status (booleans only, zero secrets exposed)
+  app.get('/api/whatsapp/status', async (req, res) => {
+    const authCheck = await verifyAdminBearerToken(req.headers.authorization);
+    if (authCheck.ok === false) {
+      return res.status(authCheck.status).json({ ok: false, error: authCheck.error });
+    }
+    const cfg = getMetaWhatsAppConfig();
+    return res.json({
+      ok: true,
+      metaConfigured: cfg.metaConfigured,
+      verifyTokenConfigured: cfg.verifyTokenConfigured,
+      appSecretConfigured: cfg.appSecretConfigured,
+      phoneNumberIdSet: cfg.phoneNumberIdSet,
+      geminiConfigured: isGeminiConfigured(),
+      apiVersion: cfg.apiVersion,
+      webhookPath: '/api/whatsapp/webhook',
+    });
+  });
+
+  // Admin: List recent live webhook & widget conversations
+  app.get('/api/whatsapp/conversations', async (req, res) => {
+    const authCheck = await verifyAdminBearerToken(req.headers.authorization);
+    if (authCheck.ok === false) {
+      return res.status(authCheck.status).json({ ok: false, error: authCheck.error });
+    }
+    return res.json({
+      ok: true,
+      conversations: listRecentConversations(),
+    });
+  });
+
+  // Admin: Send manual WhatsApp message via Meta Cloud API
+  app.post('/api/whatsapp/send', async (req, res) => {
+    const authCheck = await verifyAdminBearerToken(req.headers.authorization);
+    if (authCheck.ok === false) {
+      return res.status(authCheck.status).json({ ok: false, error: authCheck.error });
+    }
+    const to = sanitizePhoneDigits(req.body?.to);
+    const text = cleanBodyText(req.body?.text, 4000);
+    const contactName = cleanHeaderText(req.body?.contactName, 120) || (to ? `+${to}` : 'Contact');
+
+    if (to.length < 7) {
+      return res.status(400).json({ ok: false, error: 'Numéro WhatsApp invalide (format international).' });
+    }
+    if (!text) {
+      return res.status(400).json({ ok: false, error: 'Message requis.' });
+    }
+
+    const sendRes = await sendMetaWhatsAppMessage({ to, text });
+    const convId = `wa_${to}`;
+    upsertConversationTurn({
+      id: convId,
+      contactName,
+      contactPhone: `+${to}`,
+      channel: 'whatsapp',
+      language: normalizeLanguage(req.body?.language),
+      adminMessage: text,
+      deliveryStatus: sendRes.ok ? 'sent' : 'failed',
+      externalMessageId: sendRes.messageId,
+    });
+
+    if (!sendRes.ok) {
+      return res.status(sendRes.code === 'meta_unconfigured' ? 503 : 502).json({
+        ok: false,
+        code: sendRes.code,
+        error: sendRes.error,
+      });
+    }
+
+    return res.json({ ok: true, messageId: sendRes.messageId });
+  });
+
+  // Admin: Test real Gemini qualification on a simulated inbound message
+  app.post('/api/whatsapp/webhook-simulate', async (req, res) => {
+    const authCheck = await verifyAdminBearerToken(req.headers.authorization);
+    if (authCheck.ok === false) {
+      return res.status(authCheck.status).json({ ok: false, error: authCheck.error });
+    }
+    const message = cleanBodyText(req.body?.message, 1500);
+    const extraPricingGuide = cleanBodyText(req.body?.pricingGuide, 1500);
+    if (!message) {
+      return res.status(400).json({ ok: false, error: 'Message de test requis.' });
+    }
+
+    try {
+      const qualification = await qualifyLeadWithGemini({
+        message,
+        history: req.body?.history,
+        languageHint: normalizeLanguage(req.body?.language),
+        extraPricingGuide,
+      });
+
+      const simId = cleanHeaderText(req.body?.sessionId, 64).replace(/[^a-zA-Z0-9_-]/g, '') || 'sim_default';
+      upsertConversationTurn({
+        id: simId,
+        contactName: 'Test Simulateur Admin',
+        contactPhone: 'simulator',
+        channel: 'simulator',
+        language: qualification.language,
+        userMessage: message,
+        assistantMessage: qualification.reply,
+        deliveryStatus: 'sent',
+        qualification,
+      });
+
+      return res.json({ ok: true, sessionId: simId, ...qualification });
+    } catch (err) {
+      if (err instanceof WhatsAppServiceError) {
+        return res.status(err.status).json({ ok: false, code: err.code, error: err.message });
+      }
+      return res.status(502).json({
+        ok: false,
+        code: 'gemini_simulate_error',
+        error: 'Échec du test de qualification Gemini.',
+      });
+    }
   });
 
   app.use('/api', (_req, res) => {

@@ -354,3 +354,229 @@ export function fileToAttachmentPayload(
     reader.readAsDataURL(file);
   });
 }
+
+export type WhatsAppLang = 'fr' | 'en' | 'wo';
+
+export interface WhatsAppSuggestedItem {
+  name: string;
+  quantity: number;
+  unitPrice: number;
+  unit?: string;
+}
+
+export interface WhatsAppChatResponse {
+  ok: boolean;
+  sessionId?: string;
+  reply?: string;
+  language?: WhatsAppLang;
+  detectedService?: string;
+  location?: string;
+  estimatedBudgetFcfa?: number;
+  needsHumanAttention?: boolean;
+  escalationReason?: string;
+  qualificationSummary?: string;
+  suggestedItems?: WhatsAppSuggestedItem[];
+  code?: string;
+  reason?: string;
+  error?: string;
+}
+
+export interface WhatsAppStatusResponse {
+  ok: boolean;
+  metaConfigured: boolean;
+  verifyTokenConfigured: boolean;
+  appSecretConfigured: boolean;
+  phoneNumberIdSet: boolean;
+  geminiConfigured: boolean;
+  apiVersion?: string;
+  webhookPath?: string;
+  reason?: string;
+  error?: string;
+}
+
+export interface WhatsAppConversationLog {
+  id: string;
+  contactName: string;
+  contactPhone: string;
+  channel: 'whatsapp' | 'web_widget' | 'simulator';
+  language: WhatsAppLang;
+  detectedService: string;
+  location: string;
+  estimatedBudgetFcfa: number;
+  qualificationSummary: string;
+  needsHumanAttention: boolean;
+  escalationReason: string;
+  status: 'active' | 'qualified' | 'escalated';
+  lastMessagePreview: string;
+  lastMessageAt: string;
+  createdAt: string;
+  messages: Array<{
+    id: string;
+    sender: 'client' | 'assistant' | 'admin';
+    text: string;
+    language: WhatsAppLang;
+    deliveryStatus: 'received' | 'sent' | 'failed';
+    externalMessageId?: string;
+    createdAt: string;
+  }>;
+}
+
+export async function sendWhatsAppWidgetMessage(params: {
+  sessionId?: string;
+  message: string;
+  language: WhatsAppLang;
+  history: Array<{ role: 'user' | 'assistant'; text: string }>;
+  contactName?: string;
+}): Promise<WhatsAppChatResponse> {
+  try {
+    const res = await fetch(apiUrl('/api/whatsapp/chat'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(params),
+    });
+    const data = await safeParseJsonResponse<WhatsAppChatResponse>(res);
+    if (!res.ok) {
+      return {
+        ok: false,
+        code: data.code,
+        error: data.error || `Erreur serveur (${res.status}).`,
+      };
+    }
+    return data;
+  } catch (err) {
+    if (err instanceof ApiHtmlFallbackError) {
+      return { ok: false, reason: 'api_unavailable', error: err.message };
+    }
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Erreur réseau lors de la connexion à l’assistant.',
+    };
+  }
+}
+
+export async function fetchWhatsAppStatus(idToken: string): Promise<WhatsAppStatusResponse> {
+  try {
+    const res = await fetch(apiUrl('/api/whatsapp/status'), {
+      headers: { Authorization: `Bearer ${idToken}` },
+    });
+    const data = await safeParseJsonResponse<WhatsAppStatusResponse>(res);
+    if (!res.ok) {
+      return {
+        ok: false,
+        metaConfigured: false,
+        verifyTokenConfigured: false,
+        appSecretConfigured: false,
+        phoneNumberIdSet: false,
+        geminiConfigured: false,
+        error: data.error || `Erreur serveur (${res.status}).`,
+      };
+    }
+    return data;
+  } catch (err) {
+    return {
+      ok: false,
+      metaConfigured: false,
+      verifyTokenConfigured: false,
+      appSecretConfigured: false,
+      phoneNumberIdSet: false,
+      geminiConfigured: false,
+      reason: err instanceof ApiHtmlFallbackError ? 'api_unavailable' : undefined,
+      error: err instanceof Error ? err.message : 'Impossible de vérifier le statut WhatsApp.',
+    };
+  }
+}
+
+export async function fetchAdminWhatsAppConversations(
+  idToken: string
+): Promise<{ ok: boolean; conversations: WhatsAppConversationLog[]; error?: string }> {
+  try {
+    const res = await fetch(apiUrl('/api/whatsapp/conversations'), {
+      headers: { Authorization: `Bearer ${idToken}` },
+    });
+    const data = await safeParseJsonResponse<{
+      ok?: boolean;
+      conversations?: WhatsAppConversationLog[];
+      error?: string;
+    }>(res);
+    if (!res.ok) {
+      return { ok: false, conversations: [], error: data.error || `Erreur serveur (${res.status}).` };
+    }
+    return { ok: true, conversations: data.conversations || [] };
+  } catch (err) {
+    return {
+      ok: false,
+      conversations: [],
+      error: err instanceof Error ? err.message : 'Impossible de charger les conversations.',
+    };
+  }
+}
+
+export async function sendAdminWhatsAppMessage(params: {
+  idToken: string;
+  to: string;
+  text: string;
+  contactName?: string;
+  language?: WhatsAppLang;
+}): Promise<{ ok: boolean; messageId?: string; code?: string; error?: string }> {
+  try {
+    const res = await fetch(apiUrl('/api/whatsapp/send'), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${params.idToken}`,
+      },
+      body: JSON.stringify({
+        to: params.to,
+        text: params.text,
+        contactName: params.contactName,
+        language: params.language,
+      }),
+    });
+    const data = await safeParseJsonResponse<{
+      ok?: boolean;
+      messageId?: string;
+      code?: string;
+      error?: string;
+    }>(res);
+    if (!res.ok) {
+      return { ok: false, code: data.code, error: data.error || `Erreur serveur (${res.status}).` };
+    }
+    return { ok: true, messageId: data.messageId };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Erreur réseau lors de l’envoi WhatsApp.',
+    };
+  }
+}
+
+export async function simulateAdminWhatsAppAi(params: {
+  idToken: string;
+  message: string;
+  language: WhatsAppLang;
+  history: Array<{ role: 'user' | 'assistant'; text: string }>;
+  pricingGuide?: string;
+  sessionId?: string;
+}): Promise<WhatsAppChatResponse> {
+  try {
+    const res = await fetch(apiUrl('/api/whatsapp/webhook-simulate'), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${params.idToken}`,
+      },
+      body: JSON.stringify(params),
+    });
+    const data = await safeParseJsonResponse<WhatsAppChatResponse>(res);
+    if (!res.ok) {
+      return { ok: false, code: data.code, error: data.error || `Erreur serveur (${res.status}).` };
+    }
+    return data;
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Erreur lors de la simulation.',
+    };
+  }
+}
+
