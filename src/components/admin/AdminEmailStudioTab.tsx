@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Copy,
   Download,
   FileText,
   Mail,
@@ -57,6 +58,7 @@ export default function AdminEmailStudioTab({ t, isDark }: { t: ThemeTokens; isD
   const [ctaLabel, setCtaLabel] = useState('Réserver un audit gratuit');
   const [ctaUrl, setCtaUrl] = useState('https://infotechpro.sn/rendez-vous');
   const [sending, setSending] = useState(false);
+  const [broadcastFallback, setBroadcastFallback] = useState<'api_unavailable' | 'smtp_unconfigured' | null>(null);
 
   // Subscriber add form
   const [newEmail, setNewEmail] = useState('');
@@ -123,6 +125,7 @@ export default function AdminEmailStudioTab({ t, isDark }: { t: ThemeTokens; isD
     }
 
     setSending(true);
+    setBroadcastFallback(null);
     try {
       const idToken = await user.getIdToken();
       const result = await sendNewsletterBroadcast({
@@ -140,14 +143,43 @@ export default function AdminEmailStudioTab({ t, isDark }: { t: ThemeTokens; isD
             result.failed > 0 ? ` (${result.failed} échec(s))` : ''
           }`
         );
+      } else if (result.reason === 'api_unavailable') {
+        setBroadcastFallback('api_unavailable');
+        toast.error(
+          'Backend /api non actif sur cet hébergement. Utilisez l’envoi via messagerie (Cci) ci-dessous ou l’URL Cloud Run.'
+        );
       } else if (result.reason === 'smtp_unconfigured') {
-        toast.error('SMTP/Resend non configuré sur le serveur. Configurez SMTP_USER & SMTP_PASS pour diffuser.');
+        setBroadcastFallback('smtp_unconfigured');
+        toast.error('SMTP/Resend non configuré sur le serveur. Utilisez l’envoi via messagerie (Cci) ci-dessous.');
       } else {
         toast.error(result.error || 'Échec de la diffusion.');
       }
     } finally {
       setSending(false);
     }
+  };
+
+  const handleCopyRecipients = async () => {
+    const list = activeSubscribers.map((s) => s.email).join(', ');
+    try {
+      await navigator.clipboard.writeText(list);
+      toast.success('Liste des destinataires copiée');
+    } catch {
+      toast.error('Impossible de copier automatiquement');
+    }
+  };
+
+  const buildBccMailtoHref = () => {
+    const bcc = activeSubscribers.map((s) => s.email).join(',');
+    const bodyWithCta = [
+      campaignBody.trim(),
+      ctaLabel.trim() && ctaUrl.trim() ? `\n${ctaLabel.trim()}: ${ctaUrl.trim()}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+    return `mailto:?bcc=${encodeURIComponent(bcc)}&subject=${encodeURIComponent(
+      campaignSubject.trim()
+    )}&body=${encodeURIComponent(bodyWithCta)}`;
   };
 
   const handleAddSubscriber = async (e: React.FormEvent) => {
@@ -347,6 +379,33 @@ export default function AdminEmailStudioTab({ t, isDark }: { t: ThemeTokens; isD
                 className={`px-3 py-2 text-xs rounded-lg border outline-none ${t.input}`}
               />
             </div>
+
+            {broadcastFallback && (
+              <div className="rounded-xl border border-amber-400/35 bg-amber-500/10 p-4 space-y-3 text-xs">
+                <p className={isDark ? 'text-amber-200 font-medium' : 'text-amber-900 font-medium'}>
+                  {broadcastFallback === 'api_unavailable'
+                    ? "L'envoi direct serveur (/api/*) n'est pas disponible sur cet hébergement statique. Utilisez l'URL Cloud Run complète ou envoyez immédiatement depuis votre messagerie :"
+                    : 'SMTP/Resend non configuré sur le serveur. Vous pouvez envoyer immédiatement depuis votre messagerie :'}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <a
+                    href={buildBccMailtoHref()}
+                    className="px-3.5 py-2 rounded-lg bg-amber-400 text-slate-950 font-bold inline-flex items-center gap-1.5"
+                  >
+                    <Mail size={13} />
+                    Ouvrir en Cci (BCC)
+                  </a>
+                  <button
+                    type="button"
+                    onClick={handleCopyRecipients}
+                    className={`px-3.5 py-2 rounded-lg border font-semibold inline-flex items-center gap-1.5 cursor-pointer ${t.subSurface} ${t.heading}`}
+                  >
+                    <Copy size={13} />
+                    Copier les e-mails
+                  </button>
+                </div>
+              </div>
+            )}
 
             <div className="flex justify-end pt-2">
               <button

@@ -160,9 +160,11 @@ export default function AdminCrmActions({
         const mailto = `mailto:${encodeURIComponent(recipientEmail)}?subject=${encodeURIComponent(trimmedSubject)}&body=${encodeURIComponent(trimmedBody)}`;
         setFallbackMailto(mailto);
         toast(
-          result.reason === 'smtp_unconfigured'
-            ? 'Réponse enregistrée sur le suivi. SMTP non configuré : utilisez le lien email ci-dessous.'
-            : 'Réponse enregistrée sur le suivi, mais le relais email a échoué.'
+          result.reason === 'api_unavailable'
+            ? 'Réponse enregistrée sur le suivi. Backend /api non actif sur cet hébergement : utilisez le bouton mailto ci-dessous.'
+            : result.reason === 'smtp_unconfigured'
+              ? 'Réponse enregistrée sur le suivi. SMTP non configuré : utilisez le lien email ci-dessous.'
+              : 'Réponse enregistrée sur le suivi, mais le relais email a échoué.'
         );
       }
     } catch (err) {

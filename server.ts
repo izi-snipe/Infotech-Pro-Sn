@@ -150,8 +150,9 @@ function escapeHtml(input: string): string {
 
 function getSmtpConfig() {
   const user = (process.env.SMTP_USER || '').trim();
-  const pass = (process.env.SMTP_PASS || '').trim();
   const host = (process.env.SMTP_HOST || 'smtp.gmail.com').trim();
+  const rawPass = (process.env.SMTP_PASS || '').trim();
+  const pass = host.toLowerCase().includes('gmail') ? rawPass.replace(/\s+/g, '') : rawPass;
   const port = Number(process.env.SMTP_PORT) || 465;
   const targetEmail = cleanHeaderText(process.env.NOTIFY_EMAIL_TO || 'infotechprosn@gmail.com', 160);
   return {

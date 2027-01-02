@@ -19,14 +19,24 @@ export async function safeParseJsonResponse<T = Record<string, any>>(res: Respon
   const raw = await res.text();
   const trimmed = raw.trim();
 
-  if (
-    !trimmed ||
+  const looksLikeHtml =
     trimmed.startsWith('<!DOCTYPE') ||
     trimmed.startsWith('<html') ||
     trimmed.startsWith('<') ||
-    (contentType.includes('text/html') && !contentType.includes('application/json'))
-  ) {
+    (contentType.includes('text/html') && !contentType.includes('application/json'));
+
+  if (looksLikeHtml) {
+    if (res.status >= 500) {
+      throw new Error(`Erreur serveur temporaire (${res.status}). Veuillez réessayer dans un instant.`);
+    }
     throw new ApiHtmlFallbackError();
+  }
+
+  if (!trimmed) {
+    if (!res.ok) {
+      throw new Error(`Erreur serveur (${res.status}) : réponse vide.`);
+    }
+    return {} as T;
   }
 
   try {
@@ -200,6 +210,13 @@ export async function sendAdminReplyEmail(params: {
       error: data.error,
     };
   } catch (err) {
+    if (err instanceof ApiHtmlFallbackError) {
+      return {
+        delivered: false,
+        reason: 'api_unavailable',
+        error: err.message,
+      };
+    }
     return {
       delivered: false,
       error: err instanceof Error ? err.message : 'Erreur réseau lors de l’envoi.',
@@ -266,6 +283,16 @@ export async function sendNewsletterBroadcast(params: {
       error: data.error,
     };
   } catch (err) {
+    if (err instanceof ApiHtmlFallbackError) {
+      return {
+        ok: false,
+        sent: 0,
+        failed: params.recipients.length,
+        total: params.recipients.length,
+        reason: 'api_unavailable',
+        error: err.message,
+      };
+    }
     return {
       ok: false,
       sent: 0,
